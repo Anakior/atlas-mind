@@ -57,7 +57,8 @@ def _parse_tags(block: str) -> list[str]:
 
 # Inbox triage envelope keys (cf. CDC inbox). Scalar whitelist, no YAML dependency.
 _INBOX_KEYS = ("origin", "source", "type", "captured_at", "confidence", "suggest_dest",
-               "suggest_tags", "inbox_status", "snooze_until", "neighbors", "dedupe_key")
+               "suggest_tags", "inbox_status", "snooze_until", "neighbors", "dedupe_key",
+               "suspected_injection")
 _INBOX_LIST_KEYS = ("suggest_tags", "neighbors")
 _INBOX_KEY_RE = re.compile(r"^([a-z_]+)[ \t]*:[ \t]*(.*)$", re.I)
 

@@ -49,7 +49,7 @@ class TestWriteLock(unittest.TestCase):
                     mock.patch.object(server, "_is_readonly_path", return_value=False), \
                     mock.patch.object(server, "_mcp_tools", return_value=TOOLS), \
                     mock.patch.object(server, "commit_change"), \
-                    mock.patch.object(server, "writing", return_value=threading.RLock()), \
+                    mock.patch.object(server, "writing", return_value=threading.RLock()),                     mock.patch.object(mcp_call, "_held_item", return_value=False), \
                     mock.patch.object(Path, "read_text", slow_first_read):
                 with concurrent.futures.ThreadPoolExecutor(2) as pool:
                     first = pool.submit(edit, "A")

@@ -500,6 +500,8 @@ def _api_inbox_list(limit: int = 50, ctx=None) -> list:
             "neighbors": meta.get("neighbors", []),
             "status": meta.get("inbox_status", "pending"),
             "captured_at": int(ts),
+            # An agent's write held for review: what it reads like, for the card's warning.
+            **({"suspected_injection": meta["suspected_injection"]} if meta.get("suspected_injection") else {}),
         })
     items.sort(key=lambda h: (-h["confidence"], -h["captured_at"]))
     return items[:limit]

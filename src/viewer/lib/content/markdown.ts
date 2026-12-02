@@ -6,7 +6,7 @@ import { escapeHtml } from '../core/utils';
 import { BASE } from '../core/data-csrf';
 import { t } from '../core/i18n';
 import { wlMaps, WL_TARGET_EXTS } from './content-tree';
-import { sanitizeHtml } from './sanitize';
+import { REMOTE_URL, sanitizeHtml } from './sanitize';
 
 export class Markdown {
   // The doc being rendered: a relative image or link in it points beside it, as on GitHub.
@@ -40,6 +40,13 @@ export class Markdown {
           const cls = language ? ' language-' + escapeHtml(language) : '';
 
           return '<pre><code class="hljs' + cls + '">' + html + '</code></pre>\n';
+        },
+        // A picture from elsewhere would load by itself, its URL able to carry out what an agent
+        // read (the CSP blocks it too): a link the reader opens by hand instead.
+        image: ({ href, text }: { href: string; text: string }) => {
+          if (!REMOTE_URL.test(href)) return false;
+
+          return '<a class="remote-image" href="' + escapeHtml(href) + '">' + escapeHtml(t('remoteImage', text || href)) + '</a>';
         },
       },
     });

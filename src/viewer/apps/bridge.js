@@ -7,6 +7,11 @@
   var nextId = 1;
   var pending = {};
   var handlers = {};
+  // The token the tool's result hands the view (in _meta, kept from the model): sent back with a
+  // click that acts for the person, it is what tells Atlas the click is theirs and not the model's.
+  var VIEW_META = 'app.anakior.atlas-mind/view';
+  var PERSON_TOOLS = ['confirm_doc', 'undo_run'];
+  var viewToken = null;
 
   function send(message) {
     message.jsonrpc = '2.0';
@@ -14,6 +19,9 @@
   }
 
   function request(method, params) {
+    if (method === 'tools/call' && viewToken && params && PERSON_TOOLS.indexOf(params.name) !== -1) {
+      params = Object.assign({}, params, { arguments: Object.assign({}, params.arguments, { view: viewToken }) });
+    }
     var id = nextId++;
     send({ id: id, method: method, params: params || {} });
     return new Promise(function (resolve, reject) {
@@ -61,6 +69,10 @@
       return;
     }
     if (message.method === 'ui/notifications/host-context-changed') applyContext(message.params);
+    if (message.method === 'ui/notifications/tool-result') {
+      var meta = message.params && message.params._meta;
+      if (meta && meta[VIEW_META]) viewToken = meta[VIEW_META];
+    }
     var handler = handlers[message.method];
     if (handler) handler(message.params || {});
   });

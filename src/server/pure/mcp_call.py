@@ -5,6 +5,8 @@ import contextvars
 import datetime
 import difflib
 import functools
+import hashlib
+import hmac
 import json
 import mimetypes
 import posixpath
@@ -22,8 +24,8 @@ from server.pure.queries import (
     _OVERFETCH,
 )
 from server.pure import (
-    attestations, contradictions, docs, file_links, file_text, grep_lines, kinds, provenance, quotes,
-    resources,
+    attestations, contradictions, docs, file_links, file_text, grep_lines, injection, kinds, provenance,
+    quotes, resources,
 )
 from server.pure.acl import ViewerCtx
 from server.pure.hive import _mind_rel, _top_dir
@@ -251,7 +253,7 @@ def _add_trust_signals(hits: list, ctx) -> None:
             h["stale"] = True
         if h["path"] in contested:
             h["contested_with"] = contested[h["path"]]
-        h.update(provenance.mark(h["path"]))
+        h.update(provenance.mark(h["path"], h.get("snippet")))
 
 
 def _signal_notes(hit: dict) -> list:
@@ -357,7 +359,7 @@ def _tool_grep_docs(args, ctx):
                                "(no nested repeats like (a+)+), or narrow path_prefix.", is_error=True)
     else:  # a literal matches in linear time: no child needed
         hits = grep_lines.line_hits(rx, docs, limit)
-    matches = [{"path": rel, **provenance.mark(rel), "line": n, "text": text}
+    matches = [{"path": rel, **provenance.mark(rel, text), "line": n, "text": text}
                for rel, n, text in hits[:limit]]
     payload = {"pattern": pattern, "matches": matches, "truncated": len(hits) > limit}
     # Agents write `a|b` and forget regex=true (seen in the evals): say so rather than let an
@@ -608,8 +610,9 @@ def _create_doc_impl(rel, content, ai, ctx, subject=None):
                            "use edit_doc to change it)", is_error=True)
     if not isinstance(content, str):
         return text_result("'content' must be a string", is_error=True)
+    clean = injection.strip_invisible(content)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8", newline="\n")
+    target.write_text(clean, encoding="utf-8", newline="\n")
     # On create: stamp the creator + default visibility (a human member's doc is
     # private; an admin's or an API token's stays in the commons).
     if ctx is not None and ctx.primary:
@@ -617,9 +620,62 @@ def _create_doc_impl(rel, content, ai, ctx, subject=None):
             _s._stamp_new_doc(rel, ctx)
         except Exception as e:
             print(f"[create_doc owner] {e}", file=sys.stderr)
-    _s.commit_change(ctx, subject or f"created: {target.stem}", target, ai=ai)
+    removed = len(content) - len(clean)
+    _s.commit_change(ctx, (subject or f"created: {target.stem}") + _removed_note(removed), target, ai=ai)
     written = target.read_text(encoding="utf-8")
-    return text_result(f"Document created: {rel} (version {_version(written)})" + _huissier(rel, written, "", ctx))
+    return text_result(f"Document created: {rel} (version {_version(written)})" + _removed_reply(removed)
+                       + _huissier(rel, written, "", ctx))
+
+
+def _removed_note(n: int) -> str:
+    """What a commit subject says of the hidden characters its write dropped: the Activity shows it."""
+    return f" ({n} hidden character{'s' * (n > 1)} removed)" if n else ""
+
+
+def _removed_reply(n: int) -> str:
+    return (f"\n{n} hidden character{'s' * (n > 1)} removed: invisible text, the kind that carries "
+            "instructions past a reader." if n else "")
+
+
+def _agent_write(ctx) -> bool:
+    """A write by an agent (every MCP or API token), not a person in the viewer."""
+    return ctx is None or ctx.api
+
+
+def _added_text(before: str, after: str) -> str:
+    """The lines `after` adds to `before`, each run its own paragraph: what an edit wrote."""
+    a, b = before.splitlines(), after.splitlines()
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    return "\n\n".join("\n".join(b[j1:j2]) for op, _, _, j1, j2 in ops if op in ("replace", "insert"))
+
+
+def _suspect(rel: str, text: str, ctx) -> tuple:
+    """The passages of an agent's write to `rel` that read like instructions addressed to an
+    AI surely enough to hold it for review, or () when it may land: a person's write, an exempt
+    doc, nothing alarming (a weak passage lands, and is fenced when read)."""
+    if not _agent_write(ctx):
+        return ()
+    found = tuple(f for f in injection.scan(text) if f.level == "strong")
+    return found if found and not provenance.exempt(rel) else ()
+
+
+def _held_item(rel: str) -> bool:
+    """Whether `rel` is an inbox item held as a suspected injection: only a person keeps,
+    changes or moves it, from the Inbox. An agent that could would launder its own write."""
+    rel = _mind_rel(rel)
+    if _top_dir(rel) != "inbox":
+        return False
+    path = _s.CONFIG.content_root / rel
+    if path.is_dir():
+        return any(_held_item(p.relative_to(_s.CONFIG.content_root).as_posix()) for p in path.rglob("*.md"))
+    try:
+        return bool(_s._import_build()._inbox_meta(path.read_text(encoding="utf-8")).get("suspected_injection"))
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+_HELD = ("This inbox item is held as a suspected injection: only the user can keep, change or move "
+         "it, from the Inbox. Leave it to them.")
 
 
 def _huissier(rel: str, text: str, before: str, ctx) -> str:
@@ -641,7 +697,20 @@ def _tool_create_doc(args, ctx):
     if _top_dir(_mind_rel(rel)) == "inbox":
         return text_result("The inbox is managed: use create_inbox_item, not create_doc, to drop "
                            "an item there.", is_error=True)
-    return _create_doc_impl(rel, args.get("content", ""), args.get("ai"), ctx)
+    content = args.get("content", "")
+    return held_write(rel, content, ctx, args.get("ai")) or _create_doc_impl(rel, content, args.get("ai"), ctx)
+
+
+def held_write(rel: str, content, ctx, ai=None):
+    """The inbox item standing in for an agent's new doc that reads like instructions addressed
+    to an AI, as the result that says so; None when it may be written (create_doc, the API)."""
+    if not isinstance(content, str) or not (held := _suspect(rel, content, ctx)):
+        return None
+    title = next((ln[2:].strip() for ln in content.splitlines() if ln.startswith("# ")), "")
+    return _tool_create_inbox_item({"title": title or posixpath.splitext(posixpath.basename(rel))[0],
+                                    "content": content, "type": "alert", "ai": ai,
+                                    "suggest_dest": posixpath.dirname(_mind_rel(rel))},
+                                   ctx, held=held, instead_of=rel)
 
 
 def _inbox_dupe(lane, dk):
@@ -688,8 +757,12 @@ def _fm_list(values) -> str:
     return "[" + ", ".join(v for v in items if v) + "]"
 
 
-def _tool_create_inbox_item(args, ctx):
+def _tool_create_inbox_item(args, ctx, held=None, instead_of=None):
     """Drop an item into your USER's inbox (the on-ramp to the mind).
+
+    `held`: the passages that make it a suspected injection (scanned here when None): the item
+    says so, and only a person may keep, change or move it. `instead_of`: the doc an agent
+    meant to write, the item standing in for it.
 
     Multi-user: the item lands in inbox/<user>/<source>/ where <user> is the PERSON the token
     acts for (acts_as) and <source> is the token's own label. Both come from the token, never an
@@ -715,8 +788,14 @@ def _tool_create_inbox_item(args, ctx):
     domain = email.rsplit("@", 1)[-1] if "@" in email else ""
     is_token_identity = domain == "api.local" or domain.endswith(".api.local")  # not a real person
     if ctx is not None and ctx.api and not ctx.superuser and (not email or is_token_identity):
+        if instead_of:
+            return text_result(f"Not written: {instead_of} reads like {injection.describe(held)}, and this "
+                               "token has no inbox to hold it for the user's review. Tell the user; do "
+                               "not write it again in other words.", is_error=True)
         return text_result("This token is not bound to a person, so it has no inbox. Create it "
                            "with `atlas token create --acts-as <email>`.", is_error=True)
+    if held is None:
+        held = tuple(f for f in injection.scan(content) if f.level == "strong") if _agent_write(ctx) else ()
     try:
         user = slugify_token_label(email) if email else "shared"
     except ValueError:
@@ -759,6 +838,8 @@ def _tool_create_inbox_item(args, ctx):
             return text_result(f"Already in your inbox (dedupe_key match): {existing}")
         lines.append(f"dedupe_key: {dk}")
     lines.append("inbox_status: pending")
+    if held:
+        lines.append("suspected_injection: " + ", ".join(sorted({c for f in held for c in f.categories})))
     # No date in the filename: the capture instant already lives in `captured_at` + the git log,
     # and the date prefix only made the staging stem (and the activity feed) noisier. Collisions
     # fall back to a -N suffix.
@@ -786,7 +867,18 @@ def _tool_create_inbox_item(args, ctx):
         except Exception as e:
             print(f"[create_inbox_item owner] {e}", file=sys.stderr)
             return text_result("Could not secure your inbox lane; nothing was created.", is_error=True)
-    return _create_doc_impl(rel, "\n".join(lines), args.get("ai"), ctx, subject=f"received: {slug}")
+    result = _create_doc_impl(rel, "\n".join(lines), args.get("ai"), ctx, subject=f"received: {slug}")
+    if not held or result.get("isError"):
+        return result
+    what = injection.describe(held)
+    if instead_of:
+        # An error, so the agent never takes the doc as written. The matched words stay in the
+        # item, for the user: told to the agent, they would show it what to reword.
+        return text_result(f"Not written: {instead_of} reads like {what}. It waits in the user's inbox "
+                           f"for their review instead ({rel}). Tell the user; do not write it again in "
+                           "other words.", is_error=True)
+    return text_result(result["content"][0]["text"] + f"\nHeld as a suspected injection ({what}): only "
+                       "the user can keep it.")
 
 
 def _tool_edit_doc(args, ctx):
@@ -800,6 +892,8 @@ def _tool_edit_doc(args, ctx):
         return _not_found(rel, ctx, " (use create_doc to create a new one)")
     if ctx is not None and not _s.can_write(rel, ctx, "edit"):
         return text_result("Insufficient permission (need edit on this document).", is_error=True)
+    if _agent_write(ctx) and _held_item(rel):
+        return text_result(_HELD, is_error=True)
     current = target.read_text(encoding="utf-8")
     base = (args.get("base_version") or "").strip()
     if base and base != _version(current):
@@ -809,39 +903,53 @@ def _tool_edit_doc(args, ctx):
     old_string = args.get("old_string")
     new_string = args.get("new_string")
     content = args.get("content")
+    # The text as read_doc showed it, hidden characters gone: an edit matches it and drops them.
+    strip, seen = injection.strip_invisible, injection.strip_invisible(current)
     # Patch mode: targeted replacement, takes priority over full rewrite.
     if old_string is not None:
         if not isinstance(old_string, str) or not isinstance(new_string, str):
             return text_result("'old_string' and 'new_string' must be strings", is_error=True)
         if old_string == "":
             return text_result("'old_string' cannot be empty", is_error=True)
-        count = current.count(old_string)
+        old_string, given = strip(old_string), new_string
+        count = seen.count(old_string)
         if count == 0:
             return text_result("'old_string' not found in the document."
-                               + _closest_passage(current, old_string, rel), is_error=True)
+                               + _closest_passage(seen, old_string, rel), is_error=True)
         if count > 1:
-            where = ", ".join(map(str, _occurrence_lines(current, old_string)))
+            where = ", ".join(map(str, _occurrence_lines(seen, old_string)))
             return text_result(f"'old_string' appears {count} times (lines {where}): it must be "
                                "unique. Add surrounding context to make it unique.", is_error=True)
-        new, done = current.replace(old_string, new_string, 1), "Document edited (targeted replacement)"
+        new, done = seen.replace(old_string, strip(given), 1), "Document edited (targeted replacement)"
     elif content is not None:
         if not isinstance(content, str):
             return text_result("'content' must be a string", is_error=True)
-        new, done = content, "Document rewritten"
+        given = content
+        new, done = strip(content), "Document rewritten"
     else:
         return text_result("Provide either 'old_string'+'new_string' (patch) or 'content' (rewrite)", is_error=True)
     if new == current:
         return text_result(f"No change: {rel} already reads like that (version {_version(current)}).")
+    held = _suspect(rel, _added_text(seen, new), ctx)
     if args.get("dry_run"):
-        return text_result(f"Dry run, nothing written. {rel} would change like this:\n"
-                           + _diff(current, new, rel))
+        return text_result(f"Dry run, nothing written. {rel} would change like this:\n" + _diff(current, new, rel)
+                           + (f"\nIt would not be written: it reads like {injection.describe(held)}, so it "
+                              "would wait in the user's inbox for their review." if held else ""))
+    if held:
+        diff = "\n".join(difflib.unified_diff(seen.splitlines(), new.splitlines(), n=1, lineterm=""))
+        return _tool_create_inbox_item(
+            {"title": f"Change to {target.stem}", "type": "alert", "ai": args.get("ai"),
+             "suggest_dest": posixpath.dirname(_mind_rel(rel)),
+             "content": f"A change an agent wanted to make to [[{rel}]]:\n\n```diff\n{diff}\n```\n"},
+            ctx, held=held, instead_of=rel)
     target.write_text(new, encoding="utf-8", newline="\n")
-    subject = _s._clean_subject(args.get("commit_message")) or f"edited: {target.stem}"
+    removed = len(current) - len(seen) + len(given) - len(strip(given))
+    subject = (_s._clean_subject(args.get("commit_message")) or f"edited: {target.stem}") + _removed_note(removed)
     _s.commit_change(ctx, subject, target, ai=args.get("ai"))
     # Versioned as read_doc will read it back (newlines normalized).
     now = target.read_text(encoding="utf-8")
-    return text_result(f"{done}: {rel} (now version {_version(now)})\n" + _diff(current, now, rel)
-                       + _huissier(rel, now, current, ctx))
+    return text_result(f"{done}: {rel} (now version {_version(now)})" + _removed_reply(removed) + "\n"
+                       + _diff(current, now, rel) + _huissier(rel, now, current, ctx))
 
 
 def _move_folder(src_rel, dst_rel, ctx, args):
@@ -868,6 +976,8 @@ def _tool_move_doc(args, ctx):
         return text_result("Read-only location (remote node mirror) — \"Appropriate\" it first to get an editable copy.", is_error=True)
     if _top_dir(_mind_rel(dst_rel)) == "inbox":  # like create_doc: the inbox fills through its owned lanes
         return text_result("The inbox is managed: use create_inbox_item to drop an item there.", is_error=True)
+    if _agent_write(ctx) and _held_item(src_rel):
+        return text_result(_HELD, is_error=True)
     if (_s.CONFIG.content_root / src_rel).is_dir():
         return _move_folder(src_rel, dst_rel, ctx, args)
     if ctx is not None and not _visible(src_rel, ctx):
@@ -1169,18 +1279,50 @@ def _tool_stale(args, ctx):
 
 
 def _as_person(ctx):
-    """ctx for a click an app view relays without `ai` (confirm_doc, undo_run): the person's own
-    act, attributed to them alone like the same click in the viewer, not to an agent."""
+    """ctx for the person's own click in an app view (confirm_doc, undo_run): attributed to
+    them alone like the same click in the viewer, not to an agent."""
     if ctx is None or not ctx.api:
         return ctx
     return ViewerCtx(ctx.principals, ctx.is_admin, ctx.primary, superuser=ctx.superuser,
                      scopes=ctx.scopes)
 
 
+# The token a view sends back with a click: the only proof a call comes from the person and not
+# the model, since a host relays both the same way. It rides in the result's _meta, which hosts
+# hand the view and keep out of the model's context (MCP Apps 2026-01-26).
+_VIEW_META = "app.anakior.atlas-mind/view"
+_VIEW_TTL = 24 * 3600
+_VIEW_TOKEN = re.compile(r"(\d{1,12})\.([0-9a-f]{32})", re.ASCII)
+
+
+def _view_sig(ctx, exp: int) -> str:
+    who = (ctx.primary if ctx is not None else None) or ""
+    return hmac.new(_s.CONFIG.session_secret, f"view:{who}|{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _with_view(result: dict, ctx) -> dict:
+    """`result`, of a tool that answers with a view, carrying the token of the person it shows."""
+    exp = int(time.time()) + _VIEW_TTL
+    result["_meta"] = {**result.get("_meta", {}), _VIEW_META: f"{exp}.{_view_sig(ctx, exp)}"}
+    return result
+
+
+def _clicked(args, ctx):
+    """ctx as the person when `args` carry their view's token, None when they carry none (an
+    agent's call). Raises PermissionError on a stale or forged token."""
+    token = args.get("view")
+    if not token:
+        return None
+    m = _VIEW_TOKEN.fullmatch(str(token))
+    if not m or int(m[1]) < time.time() or not hmac.compare_digest(m[2], _view_sig(ctx, int(m[1]))):
+        raise PermissionError("This view is too old to act for you: open it again.")
+    return _as_person(ctx)
+
+
 def _tool_confirm_doc(args, ctx):
     """A reader's verdict on a doc they reviewed: it still holds, it is outdated, or it is the
-    record of a moment. Without `ai`, the user's own click relayed by an app view: attributed
-    to them."""
+    record of a moment. Attributed to the agent (an unnamed one without `ai`), or to the person
+    when their view's token comes with it."""
     rel = (args.get("path") or "").strip()
     verdict = (args.get("verdict") or "").strip()
     if verdict not in attestations.VERDICTS:
@@ -1199,9 +1341,13 @@ def _tool_confirm_doc(args, ctx):
     except OSError:
         return text_result("doc unreadable", is_error=True)
     ai = (args.get("ai") or "").strip() or None
-    stored = attestations.record(rel, text, verdict, ai or "human", args.get("note") or "")
+    try:
+        person = None if ai else _clicked(args, ctx)
+    except PermissionError as e:
+        return text_result(str(e), is_error=True)
+    stored = attestations.record(rel, text, verdict, ai or ("human" if person else "unknown"), args.get("note") or "")
     done = {"holds": "confirmed", "outdated": "flagged outdated", "record": "filed as a record"}[verdict]
-    _s.commit_change(ctx if ai else _as_person(ctx), f"{done}: {target.stem}", stored, ai=ai)
+    _s.commit_change(person or ctx, f"{done}: {target.stem}", stored, ai=ai)
     entry = attestations.load()[rel]
     if verdict == "outdated":
         return json_result({"path": rel, "verdict": verdict})
@@ -1369,7 +1515,9 @@ def _tool_brief(args, ctx):
         share = max(_BRIEF_MIN_ROOM * 2, room // 2)  # the best source may take half the room
         if len(text) > share:
             text = text[:share].rsplit("\n", 1)[0] + "\n…"
-        source["text"] = text
+        # A source from outside the mind is flagged as a whole (`untrusted`); the mind's own
+        # has its passages that speak to an AI fenced.
+        source["text"] = text if "untrusted" in source else provenance.fence(text, h["path"])
         room -= len(text)
         sources.append(source)
     graph = _links_graph(ctx)
@@ -1462,8 +1610,8 @@ def _tool_resume_session(args, ctx):
 
 def _tool_mind_weather(args, ctx):
     from server.pure import weather  # lazy: weather reuses the contradiction scan and the queries
-    return json_result(weather.weather(clamp_int(args.get("weeks"), 4, 1, 26),
-                                       clamp_int(args.get("months"), 3, 1, 24), ctx))
+    return _with_view(json_result(weather.weather(clamp_int(args.get("weeks"), 4, 1, 26),
+                                                  clamp_int(args.get("months"), 3, 1, 24), ctx)), ctx)
 
 
 def _tool_open_doc(args, ctx):
@@ -1479,8 +1627,8 @@ def _tool_open_doc(args, ctx):
     view = reader.open_doc(rel, _version(target.read_text(encoding="utf-8")), ctx)
     # The model gets where the view is, the view the doc and its history: a doc from outside
     # this mind keeps its title and headings fenced.
-    return {"content": [{"type": "text", "text": provenance.fence(reader.summary(view), rel)}],
-            "structuredContent": view}
+    return _with_view({"content": [{"type": "text", "text": provenance.fence(reader.summary(view), rel)}],
+                       "structuredContent": view}, ctx)
 
 
 def _tool_then_and_now(args, ctx):
@@ -1569,7 +1717,7 @@ def _tool_agent_runs(args, ctx):
         if len(log) < len(commits):
             entry["log_more"] = len(commits) - len(log)
         out.append(entry)
-    return json_result({"days": days, "runs": out})
+    return _with_view(json_result({"days": days, "runs": out}), ctx)
 
 
 def _shown(key, items, cap) -> dict:
@@ -1626,6 +1774,7 @@ def undo_run(args, ctx) -> str:
                               f"{' from ' + cut if cut else ''}: agent_runs with run={run_id} "
                               "lists the docs each commit changes.")
     docs = [d for d in _doc_changes(commits) if not only or {d["path"], d.get("from")} & only]
+    person = None if args.get("ai") else _clicked(args, ctx)
     if not _may_undo(run, docs, ctx):
         raise PermissionError("Only the person this run was for, or someone allowed to make each "
                               "of these changes by hand, can undo it.")
@@ -1644,8 +1793,8 @@ def undo_run(args, ctx) -> str:
     for frm, to in moves:
         _s._repoint_doc(frm, to)
     subject = f"undid: {who} run of {len(shas)} change(s){', in part' if cut or only else ''}"
-    sha, why = _s.revert_commits(ctx if args.get("ai") else _as_person(ctx), subject, shas,
-                                 ai=args.get("ai"), only={"content/" + p for p in only} or None)
+    sha, why = _s.revert_commits(person or ctx, subject, shas, ai=args.get("ai"),
+                                 only={"content/" + p for p in only} or None)
     if sha is None:
         for frm, to in reversed(moves):
             _s._repoint_doc(to, frm)
@@ -1747,9 +1896,21 @@ def _mcp_call_tool(name: str, args: dict, ctx=None) -> dict:
         return text_result(f"This token is limited to {', '.join(sorted(ctx.scopes))}: {name} "
                            "is outside its scopes.", is_error=True)
     if _needed_scope(name) == "read":
-        return fn(args, ctx)
+        return _without_hidden(fn(args, ctx))
     with _s.writing():
-        return fn(args, ctx)
+        return _without_hidden(fn(args, ctx))
+
+
+def _without_hidden(value):
+    """A tool result with the hidden characters gone from every string: whatever doc, title or
+    file name it quotes, no tool hands an agent text it reads and a person cannot see."""
+    if isinstance(value, str):
+        return injection.strip_invisible(value)
+    if isinstance(value, list):
+        return [_without_hidden(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _without_hidden(v) for k, v in value.items()}
+    return value
 
 
 # 2026-07-28 _meta keys, and the error codes it reserves for the protocol.
@@ -1802,7 +1963,7 @@ def _server_info() -> dict:
 def _modern(result: dict, cache_scope: str | None = None, ttl_ms: int = _TTL_MS) -> dict:
     """Stamp a result the 2026-07-28 way; list/discover results also carry caching hints."""
     result = {**result, "resultType": "complete",
-              "_meta": {_META_SERVER_INFO: _server_info()}}
+              "_meta": {**result.get("_meta", {}), _META_SERVER_INFO: _server_info()}}
     if cache_scope:
         result.update(ttlMs=ttl_ms, cacheScope=cache_scope)
     return result

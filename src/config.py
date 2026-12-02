@@ -61,6 +61,9 @@ atlas.toml format (all keys optional):
     [build]
     excluded_names = ["drafts", "quick.md"]
 
+    [agents]
+    instructions_allowed = ["prompts", "courses"]  # folders whose text may address an AI
+
     [site]                        # PUBLIC SEO/social metadata (all optional)
     url = "https://example.com/"  # public base URL → <link canonical> + Open
                                   # Graph/Twitter card. Unset = private instance
@@ -135,6 +138,7 @@ _KNOWN_TOML_KEYS = {
     "git": frozenset({"author_name", "author_email", "repo_url"}),
     "todo": frozenset({"file", "categories"}),
     "build": frozenset({"excluded_names"}),
+    "agents": frozenset({"instructions_allowed"}),
     "site": frozenset({"url", "description", "og_image"}),
     "oauth": frozenset({"client_metadata_fetch"}),
 }
@@ -554,6 +558,12 @@ class AtlasConfig:
         excluded = _toml_str_list(build, "build", "excluded_names")
         self.excluded_names = (set(excluded) if excluded is not None
                                else set(DEFAULT_EXCLUDED_NAMES))
+
+        # ── agents ─────────────────────────────────────────────────────────
+        # Folders where text addressed to an AI is expected (prompts, courses on prompting):
+        # an agent's write there is never held for review, nor fenced when read.
+        allowed = _toml_str_list(_table(data, "agents"), "agents", "instructions_allowed") or []
+        self.instructions_allowed = tuple(f.strip().strip("/") for f in allowed if f.strip().strip("/"))
 
         # ── site (public SEO/social metadata, opt-in) ──────────────────────
         # All optional. url empty (default) = a private/per-user instance: the

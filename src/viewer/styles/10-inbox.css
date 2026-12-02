@@ -61,6 +61,8 @@
 .ibx-signal .sic svg { width: 15px; height: 15px; }
 .ibx-signal b { font-weight: 700; }
 .ibx-signal .doc { color: rgb(var(--ink-100)); font-weight: 600; }
+.ibx-signal.ibx-held { border-color: rgba(240, 160, 90, .45); background: rgba(240, 160, 90, .08); }
+.ibx-signal.ibx-held .sic { color: #f0a05a; }
 
 /* destination, then tags: a label column and a value column, so the tags wrap under each other */
 .ibx-dest { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; margin: 12px 0 14px; }

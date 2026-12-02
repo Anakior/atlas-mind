@@ -13,8 +13,11 @@ if str(_TESTS_DIR) not in sys.path:
 
 from harness import AtlasServer  # noqa: E402
 from test_cloud_filestore import cloud_env, ADMIN_EMAIL  # noqa: E402
+from test_mcp_agentic import _raw  # noqa: E402
 from test_mcp_tools import _call  # noqa: E402
 from test_mcp_sessions import _token  # noqa: E402
+
+VIEW = "app.anakior.atlas-mind/view"
 
 MIND = {
     "accueil.md": "# Accueil\n",
@@ -68,14 +71,25 @@ class TestConfirmations(unittest.TestCase):
         self.assertEqual(self.stale()[1], [])
 
     def test_who_confirmed(self):
+        # Only a click in a view, which sends back the token its tool's result handed the view,
+        # counts as the person's: an agent that names no family is still an agent.
         self.call("confirm_doc", path="specs/relances.md", verdict="holds", ai="claude")
-        self.call("confirm_doc", path="specs/tarifs.md", verdict="holds")  # a click relayed by a view
+        view = _raw(self.srv, self.token, "open_doc", {"path": "accueil.md"})["_meta"][VIEW]
+        self.call("confirm_doc", path="specs/tarifs.md", verdict="holds", view=view)
+        self.call("confirm_doc", path="accueil.md", verdict="holds")
         stored = json.loads((Path(self.srv.root) / ".attestations.json").read_text(encoding="utf-8"))
         self.assertEqual({e["path"]: e["by"] for e in stored["attestations"]},
-                         {"specs/relances.md": "claude", "specs/tarifs.md": "human"})
-        log = self.srv.git("log", "-1", "--format=%s%n%(trailers:key=X-Atlas-Author,valueonly)").stdout
-        self.assertIn("confirmed: tarifs", log)
-        self.assertNotIn("ai/", log)  # the user's own click is not an AI's
+                         {"specs/relances.md": "claude", "specs/tarifs.md": "human", "accueil.md": "unknown"})
+        log = self.srv.git("log", "-2", "--format=%s|%(trailers:key=X-Atlas-Author,valueonly,separator=)").stdout
+        self.assertEqual(log.split(), ["confirmed:", "accueil|ai/unknown", "confirmed:", "tarifs|"])
+
+    def test_a_stale_or_forged_view_token_is_refused(self):
+        for view in ("1.0123456789abcdef0123456789abcdef", "9999999999.not-the-signature",
+                     "9" * 5000 + ".x", "²." + "é" * 32):
+            err, text = self.call("confirm_doc", path="specs/tarifs.md", verdict="holds", view=view)
+            self.assertTrue(err)
+            self.assertIn("open it again", text)
+        self.assertFalse((Path(self.srv.root) / ".attestations.json").exists())
 
     def test_errors(self):
         self.assertTrue(self.call("confirm_doc", path="specs/relances.md", verdict="maybe")[0])

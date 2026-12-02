@@ -17,7 +17,9 @@ const HARMLESS_STYLE =
   /^(color|background-color|opacity|font-(family|size|style|variant|weight)|text-(align|decoration(-\w+)?|transform|indent)|vertical-align|white-space|word-(break|spacing)|letter-spacing|line-height|list-style-(type|position)|border(-\w+)*|padding(-\w+)?|(min-|max-)?(width|height)|display|float|clear)$/;
 // A doc's own classes are the ones its rendering gives it (code colouring, wikilinks): any other would
 // borrow the app's (fixed, inset-0, z-50, overlay-backdrop…).
-const RENDER_CLASS = /^(hljs|language-)|^(wikilink|broken)$/;
+const RENDER_CLASS = /^(hljs|language-)|^(wikilink|broken|remote-image)$/;
+// A URL on another site (the pictures that would load by themselves and tell it what they carry).
+export const REMOTE_URL = /^\s*(https?:)?\/\//i;
 
 const probe = document.createElement('span');
 
@@ -43,11 +45,16 @@ if (typeof DOMPurify !== 'undefined') {
     else return;
     if (!data.attrValue) data.keepAttr = false;
   });
-  // The only <input> a doc keeps is a task's checkbox (task-checkboxes.ts enables it on an editable doc).
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    if (node.nodeName !== 'INPUT') return;
-    node.setAttribute('type', 'checkbox');
-    node.setAttribute('disabled', '');
+    // The only <input> a doc keeps is a task's checkbox (task-checkboxes.ts enables it on an editable doc).
+    if (node.nodeName === 'INPUT') {
+      node.setAttribute('type', 'checkbox');
+      node.setAttribute('disabled', '');
+    }
+    // Written as HTML, a picture or a media from elsewhere loses its source: the CSP would block it anyway.
+    for (const attr of ['src', 'srcset', 'poster', 'background']) {
+      if (/(^|[\s,])(https?:)?\/\//i.test(node.getAttribute(attr) || '')) node.removeAttribute(attr);
+    }
   });
 }
 

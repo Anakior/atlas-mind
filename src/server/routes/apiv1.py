@@ -1,9 +1,10 @@
 """Public REST API v1 (bearer-token) routes: search, file read/create, tree, recent. What was
-written outside the mind (a mirror, an inbox drop) carries `untrusted`, as over MCP."""
+written outside the mind (a mirror, an inbox drop), or reads like instructions addressed to an
+AI, carries `untrusted`, as over MCP; no text comes with hidden characters."""
 import sys
 
 import server as _s
-from server.pure import provenance
+from server.pure import injection, mcp_call, provenance
 from server.pure.hive import _mind_rel
 
 
@@ -13,8 +14,8 @@ def _v1_search(handler, ctx, query):
         handler._send_json(400, {"error": "missing query parameter 'q'"})
         return
     limit = _s.clamp_int(query.get("limit", [None])[0], 10, 1, 50)
-    handler._send_json(200, [{**hit, **provenance.mark(hit["path"])}
-                             for hit in _s._api_search(q, limit, ctx)])
+    handler._send_json(200, mcp_call._without_hidden(
+        [{**hit, **provenance.mark(hit["path"], hit.get("snippet"))} for hit in _s._api_search(q, limit, ctx)]))
 
 
 def _v1_file(handler, ctx, query):
@@ -27,10 +28,10 @@ def _v1_file(handler, ctx, query):
     handler._send_json(200, {
         "path": rel,
         "name": target.name,
-        "content": text,
+        "content": injection.strip_invisible(text),
         "mtime": int(target.stat().st_mtime),
         "words": len(text.split()),
-        **provenance.mark(rel),
+        **provenance.mark(rel, text),
     })
 
 
@@ -111,8 +112,15 @@ def post(handler):
     if not isinstance(content, str):
         handler._send_json(400, {"error": "content must be a string"})
         return
+    ai = data.get("ai")  # the AI family, as over MCP; without it the commit says ai/unknown
+    ai = ai if isinstance(ai, str) else None
+    held = mcp_call.held_write(rel, content, ctx, ai)
+    if held is not None:  # waits in the inbox for the user's review (or nowhere, said why)
+        handler._send_json(202, {"ok": False, "held": True, "error": held["content"][0]["text"]})
+        return
+    clean = injection.strip_invisible(content)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8", newline="\n")
+    target.write_text(clean, encoding="utf-8", newline="\n")
     if ctx.primary:  # stamp creator + default visibility (member → private, admin/api → commons)
         try:
             _s._stamp_new_doc(rel, ctx)
@@ -121,6 +129,7 @@ def post(handler):
             # the creator's ownership, so a swallowed failure would silently leave a
             # member's doc commons-by-default — a privacy inversion — instead of private.
             print(f"[api create owner] {e}", file=sys.stderr)
-    ai = data.get("ai")  # the AI family, as over MCP; without it the commit says ai/unknown
-    _s.commit_change(ctx, f"created: {target.stem}", target, ai=ai if isinstance(ai, str) else None)
-    handler._send_json(201, {"ok": True, "path": rel, "mtime": int(target.stat().st_mtime)})
+    removed = len(content) - len(clean)
+    _s.commit_change(ctx, f"created: {target.stem}" + mcp_call._removed_note(removed), target, ai=ai)
+    handler._send_json(201, {"ok": True, "path": rel, "mtime": int(target.stat().st_mtime),
+                             **({"hidden_removed": removed} if removed else {})})

@@ -477,9 +477,9 @@ class TestRightsAndAttribution(_Writes):
                              json_body={"path": "notes/rest.md", "content": "# R\n", "ai": "gemini"})
         self.assertEqual(resp.status, 201, resp.text)
         self.assertIn("X-Atlas-Author: ai/gemini", self.trailers())
-        # A click an app view relays (no `ai`) is the person's own.
+        # A verdict that names no family is still an agent's: only a view's token makes it the person's.
         self.assertFalse(self.call("confirm_doc", path="notes/b.md", verdict="holds")[0])
-        self.assertNotIn("X-Atlas", self.trailers())
+        self.assertIn("X-Atlas-Author: ai/unknown", self.trailers())
 
     def test_rest_cannot_plant_a_mirror(self):
         auth = {"Authorization": "Bearer " + self.token}

@@ -53,8 +53,11 @@ _CONTENT_SANDBOX = {
 # The viewer shell's policy: its own scripts only (the nonce marks its inline ones), no
 # plugin, no <base>, forms and frames on this site. Styles stay open: the shell and the
 # notes carry inline ones.
+# img-src: a picture loads by itself when a note opens, so one from elsewhere could carry out what
+# an agent read in its URL (EchoLeak). The viewer turns it into a link to open by hand.
 _SHELL_CSP = ("script-src 'self' 'nonce-{nonce}'; object-src 'none'; base-uri 'none'; "
-              "form-action 'self'; frame-src 'self'; frame-ancestors 'self'")
+              "form-action 'self'; frame-src 'self'; frame-ancestors 'self'; img-src 'self' data: blob:; "
+              "media-src 'self' data: blob:")
 # The types a browser shows without running anything; every other one is sandboxed too
 # (an .xsl, an .rdf… can carry a script the host's mime table lets run).
 _INERT_TYPES = ("image/", "audio/", "video/", "font/", "application/pdf", "application/json",
@@ -647,6 +650,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self.send_header("Content-Security-Policy", "img-src 'self' data: blob:; media-src 'self' data: blob:")  # as in the viewer
         self.end_headers()
         self.wfile.write(body)
 

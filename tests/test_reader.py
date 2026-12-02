@@ -134,7 +134,9 @@ class TestReader(unittest.TestCase):
         self.assertEqual(budget["life"][0], {"c": 0, "born": True})
 
     def test_a_confirmation_is_a_fresh_look(self):
-        self.assertFalse(self.call("confirm_doc", path="notes/plan.md", verdict="holds").get("isError"))
+        # The person's own, clicked in the view: open_doc's result hands it the token to prove it.
+        view = self.call("open_doc", path="notes/plan.md")["_meta"]["app.anakior.atlas-mind/view"]
+        self.assertFalse(self.call("confirm_doc", path="notes/plan.md", verdict="holds", view=view).get("isError"))
         view, text = self.open()
         self.assertEqual(view["look"]["how"], "confirm")
         self.assertFalse(any(p["since"] for p in view["passages"]))

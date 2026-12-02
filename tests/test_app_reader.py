@@ -2,6 +2,7 @@
 test_reader: what changed while the reader was away, the ghosts, a passage's life, the wheel,
 a confirmation, a link followed, and the move beside the conversation.
 """
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -46,7 +47,10 @@ class TestReaderView(ViewTestCase):
         calls = [m["params"]["name"] for m in self.sent(report, "tools/call")]
         self.assertEqual(calls, ["confirm_doc", "open_doc"])
         confirm = self.sent(report, "tools/call")[0]["params"]["arguments"]
-        self.assertNotIn("ai", confirm)  # the person's own decision
+        self.assertNotIn("ai", confirm)  # the person's own decision,
+        self.assertIn("view", confirm)   # proven by the token open_doc's result handed the view
+        stored = json.loads((Path(self.srv.root) / ".attestations.json").read_text(encoding="utf-8"))
+        self.assertEqual([e["by"] for e in stored["attestations"]], ["human"])
 
     def test_dark_and_narrow(self):
         report = self.host({"path": "notes/plan.md"}, theme="dark")

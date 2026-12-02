@@ -139,6 +139,7 @@ adding
 address
 address,
 address:
+addressed
 addresses.
 addtag
 admin
@@ -153,10 +154,12 @@ afterbegin
 again
 again,
 again.
+agent
 agents
 ago
 ai
 aider
+ailleurs
 ajoute
 ajouter
 ajouter,
@@ -281,6 +284,7 @@ away,
 back
 back.
 back:
+background
 background-color
 background:
 backup
@@ -291,6 +295,8 @@ bad_type
 bad_zip
 badges,
 badly
+bancaires
+bank
 bar
 basse
 be
@@ -683,6 +689,7 @@ des
 destedit
 destination
 detached
+details
 detect
 detected
 deux
@@ -808,6 +815,7 @@ el
 elle
 elles
 else
+elsewhere
 email
 email,
 emails)
@@ -836,6 +844,7 @@ entier.
 entre-temps
 environ.
 envoi
+envoie
 envoyer
 equipe/onboarding
 err
@@ -994,6 +1003,7 @@ frame
 frames
 free
 from
+frontmatter)
 frozen
 full
 fullscreen
@@ -1186,6 +1196,7 @@ ibx-dpill
 ibx-entering
 ibx-focus
 ibx-frow
+ibx-held
 ibx-ic
 ibx-lbl
 ibx-leaving
@@ -1251,6 +1262,10 @@ inboxConfHigh
 inboxConfLow
 inboxConfMed
 inboxFileUnder
+inboxHeld
+inboxHeldExfiltration
+inboxHeldInstructions
+inboxHeldPayment
 inboxKeep
 inboxKept
 inboxNew
@@ -1298,6 +1313,8 @@ instances
 instant.
 instead.
 instead:
+instructions
+instructions,
 into
 introuvable
 invalide
@@ -1451,6 +1468,7 @@ lire
 lire,
 lisible.
 list
+lit
 live-reload
 lo
 load
@@ -1885,6 +1903,7 @@ passwords
 paste
 path
 path:
+payment
 pb-0.5
 pb-1
 pb-2
@@ -1946,6 +1965,7 @@ porte
 pos
 pose-moi
 possible
+poster
 pour
 pourra
 pourrait
@@ -2028,8 +2048,10 @@ read,inbox,write
 read-only
 read-only.
 readable
+reader
 readingTime
 readonly
+reads
 ready.
 real
 received
@@ -2060,11 +2082,13 @@ relYesterday
 relance
 related
 relative
+relecture.
 reload
 reloads
 remain
 remet
 remis
+remoteImage
 remotes
 remotes/
 remotesLabel
@@ -2166,6 +2190,7 @@ revenir.
 revenue
 reverted
 revient
+review.
 revision
 revision.
 revoke
@@ -2275,6 +2300,7 @@ semaine.
 send
 sending
 sending:
+sends
 sent
 sentence
 sera
@@ -2479,6 +2505,7 @@ since
 single
 sinon,
 site
+site:
 sk:
 skel
 skip
@@ -2504,6 +2531,8 @@ span
 span:not(.side-badge)
 spinning
 sponsor
+src
+srcset
 sse
 stale
 stand
@@ -2919,6 +2948,7 @@ vivre
 voici
 voir
 volumineux.
+voulait
 vous
 vs
 w-28
@@ -2930,6 +2960,7 @@ w-px
 wait
 waiting
 walks
+wanted
 was
 ways
 we

@@ -40,6 +40,7 @@ export class Inbox {
   private static readonly IPENCIL = 'm16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.931-8.931Zm0 0L19.5 7.125';
   private static readonly IDOWN = 'm19.5 8.25-7.5 7.5-7.5-7.5';
   private static readonly IUP = 'm4.5 15.75 7.5-7.5 7.5 7.5';
+  private static readonly IWARN = 'M12 9v3.75m0 3.75h.008M10.3 3.86 1.82 18a1.5 1.5 0 0 0 1.29 2.25h17.78A1.5 1.5 0 0 0 22.18 18L13.7 3.86a1.5 1.5 0 0 0-2.4 0Z';
   private static readonly SKEY: Record<string, keyof SessionStats> = { keep: 'kept', trash: 'trashed', snooze: 'snoozed' };
   private static readonly FOLD = 220; // px of the item shown before "read it all"
 
@@ -335,6 +336,12 @@ export class Inbox {
         h('span', { class: 'ibx-spacer' }),
         h('span', { class: 'ibx-ago' }, this.ago(it))),
       h('div', { class: 'ibx-title' }, it.title),
+      // An agent's write Atlas held back: what it reads like, before anyone keeps it.
+      it.suspected_injection
+        ? h('div', { class: 'ibx-signal ibx-held' },
+            h('span', { class: 'sic' }, this.svg(Inbox.IWARN)),
+            h('div', null, h('b', null, t('inboxHeld')), ' ', this.heldWhat(it.suspected_injection)))
+        : null,
       this.docView(it, open),
       nb
         ? h('div', { class: 'ibx-signal' },
@@ -352,6 +359,13 @@ export class Inbox {
         h('span', { class: 'ibx-spacer' }),
         h('button', { type: 'button', class: 'ibx-btn ghost', onClick: () => this.act('next') }, t('inboxNext') + ' ', h('span', { class: 'k' }, 'J'))),
     );
+  }
+
+  // "instructions, payment" (the item's frontmatter) → the reader's words.
+  private heldWhat(categories: string): string {
+    const words: Record<string, string> = { instructions: t('inboxHeldInstructions'), payment: t('inboxHeldPayment'), exfiltration: t('inboxHeldExfiltration') };
+
+    return categories.split(',').map((c) => words[c.trim()]).filter(Boolean).join(', ') + '.';
   }
 
   private qRowView(it: InboxItemEdited, active: boolean): VNode {

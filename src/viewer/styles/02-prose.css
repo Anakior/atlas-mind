@@ -93,6 +93,8 @@
   .prose a.wikilink:hover { color: #6dd5f6; background: rgba(54,197,240,0.22); border-color: rgba(54,197,240,0.62); }
   .prose a.wikilink.broken { color: #f0a0a0; background: rgba(240,160,160,0.10); border-color: rgba(240,160,160,0.38); border-style: dashed; cursor: help; }
   .prose a.wikilink.broken::before { content: '⚠️'; }
+  .prose a.remote-image { border: 1px dashed currentColor; border-radius: 0.3rem; padding: 0.03em 0.4em; font-style: normal; }
+  .prose a.remote-image::before { content: '🖼'; font-size: 0.85em; margin-right: 0.3em; opacity: 0.7; }
   .prose table th { color: rgb(var(--ink-100)); }
   .prose table tr { border-color: #2a2a32; }
 

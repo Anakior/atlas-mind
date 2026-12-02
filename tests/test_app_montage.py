@@ -52,7 +52,10 @@ class TestMontageView(ViewTestCase):
 
         calls = [m["params"] for m in self.sent(report, "tools/call") if m["params"]["name"] == "undo_run"]
         self.assertEqual([c["arguments"].get("dry_run") for c in calls], [True, None])
-        self.assertNotIn("ai", calls[1]["arguments"])  # the user's click: the undo is theirs
+        self.assertNotIn("ai", calls[1]["arguments"])  # the user's click: the undo is theirs,
+        self.assertIn("view", calls[1]["arguments"])   # proven by the token agent_runs handed the view
+        undid = self.srv.git("log", "--grep=^undid:", "-1", "--format=%(trailers)").stdout
+        self.assertNotIn("X-Atlas-Author", undid)
         context = self.sent(report, "ui/update-model-context")[0]["params"]["content"][0]["text"]
         self.assertIn("From the view, the user undid", context)
         save = self.sent(report, "ui/message")[0]["params"]["content"][0]["text"]

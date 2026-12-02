@@ -178,13 +178,24 @@ class TestAgentRuns(_Server):
         self.assertEqual(self.text("projets/alpha.md"), ALPHA)
 
     def test_a_view_relayed_undo_is_the_persons_own(self):
-        # The run view relays the person's click without `ai`: theirs, not an agent's.
+        # The run view sends back the token agent_runs handed it (in _meta, out of the model's
+        # reach): the person's click, not an agent's.
         run = self._agent_session()
-        err, text = self.call("undo_run", run=run["id"], paths=["notes/new.md"])
+        resp = self.srv.post(f"/mcp/{self.token}", json_body={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "agent_runs", "arguments": {}}})
+        view = resp.json()["result"]["_meta"]["app.anakior.atlas-mind/view"]
+        err, text = self.call("undo_run", run=run["id"], paths=["notes/new.md"], view=view)
         self.assertFalse(err, text)
         trailers = self.srv.git("log", "-1", "--format=%(trailers)").stdout
         self.assertNotIn("X-Atlas", trailers)
         self.assertEqual(self.srv.git("log", "-1", "--format=%ae").stdout.strip(), ADMIN_EMAIL)
+
+    def test_an_undo_naming_no_family_is_still_an_agents(self):
+        # Without the view's token a call is the model's, whatever it leaves out.
+        run = self._agent_session()
+        err, text = self.call("undo_run", run=run["id"], paths=["notes/new.md"])
+        self.assertFalse(err, text)
+        self.assertIn("X-Atlas-Author: ai/unknown", self.srv.git("log", "-1", "--format=%(trailers)").stdout)
 
     def test_undo_from_a_commit_keeps_what_came_before(self):
         run = self._agent_session()
