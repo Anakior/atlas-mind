@@ -1,0 +1,37 @@
+name: Publish
+
+# A release tag (v2.13.0) publishes that version to PyPI through Trusted Publishing: PyPI trusts
+# this workflow, so no token lives on a machine or in the repo's secrets. Tag only once Tests
+# is green on the commit.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Build the sdist and the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist .
+
+      # A tag that names another version than the code would publish the wrong one.
+      - name: The tag matches the package version
+        run: test -f "dist/atlas_mind-${GITHUB_REF_NAME#v}-py3-none-any.whl" || { ls dist; exit 1; }
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

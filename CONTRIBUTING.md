@@ -26,8 +26,9 @@ python3 -m unittest discover -s tests
 python3 tests/run_parallel.py        # the same tests, one process per test class: much faster
 ```
 
-`run_parallel.py` is what CI runs, and like CI it hides your global git config: a
-change that needs a git identity fails there as it would on a newcomer's computer.
+`run_parallel.py` is what CI runs, on Linux and on Windows, and like CI it hides your
+global git config: a change that needs a git identity fails there as it would on a
+newcomer's computer.
 
 The tests of the viewer's code (the QR code, the avatars, the MCP Apps views) run
 under Node with the viewer's build tools. Without them they are **skipped**, and
@@ -46,7 +47,16 @@ for any behaviour you change. Tests live in `tests/` (one file per area, plus
 The viewer ships built: `src/viewer/vendor/app.bundle.js` is compiled from the
 TypeScript in `src/viewer/lib/`. After changing those sources, rebuild it with
 `npm run build` in `src/viewer/build` and commit it with them (CI rebuilds it and
-fails when the committed bundle differs).
+fails when the committed bundle differs). CI also runs the viewer's own checks, which
+you can run from `src/viewer/build`:
+
+```bash
+npm run check && npm run check:e2e    # TypeScript, the viewer then the goldens
+npm run test:runtime                  # the runtime and sanitizer tests, under Node
+npx playwright test                   # the goldens, on the viewer `atlas dev` serves
+```
+
+A security issue is not a pull request: see [SECURITY.md](SECURITY.md).
 
 ### Tool-use evals
 

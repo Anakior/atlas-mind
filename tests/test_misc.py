@@ -21,11 +21,16 @@ Findings encoded here (CURRENT behavior, not necessarily desirable):
 import hashlib
 import hmac
 import json
+import re
 import socket
 import time
 import unittest
+from pathlib import Path
 
 from harness import AtlasServer
+
+VERSION = re.search(r'^__version__ = "([^"]+)"', (Path(__file__).resolve().parent.parent / "src" / "__init__.py")
+                    .read_text(encoding="utf-8"), re.MULTILINE).group(1)
 
 WEBHOOK_SECRET = "atlas-test-webhook-secret"
 
@@ -125,6 +130,7 @@ class TestMiscLocal(unittest.TestCase):
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=300")
         spec = resp.json()  # raises if JSON is invalid
         self.assertEqual(spec["openapi"], "3.1.0")
+        self.assertEqual(spec["info"]["version"], VERSION)  # the engine's, not a fixed 1.0.0
         # Phase 2a (de-personalization): the OpenAPI title reads CONFIG.site_name,
         # neutral ("Atlas") without atlas.toml -- no more personal branding by
         # default.

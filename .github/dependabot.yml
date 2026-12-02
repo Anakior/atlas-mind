@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # The pinned Actions of the workflows, grouped in one pull request a month.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The viewer's build tools (esbuild, TypeScript, Playwright): never shipped, but they build
+  # the bundle that is. A bump that changes its output fails the bundle check until rebuilt.
+  - package-ecosystem: npm
+    directory: /src/viewer/build
+    schedule:
+      interval: monthly
+    groups:
+      build-tools:
+        patterns: ["*"]

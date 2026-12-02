@@ -66,7 +66,7 @@ def openapi(handler):
         "info": {
             "title": _s.CONFIG.site_name,
             "description": f"{_s.CONFIG.tagline} Search, read and create markdown documents (read-only + create-only).",
-            "version": "1.0.0",
+            "version": _s.current_version(),
         },
         "servers": [{"url": f"{scheme}://{host}"}],
         "components": {

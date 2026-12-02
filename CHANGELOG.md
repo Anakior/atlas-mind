@@ -8,6 +8,27 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-02
+
+Housekeeping before the 3.0: a security policy, and more of Atlas checked on every change. No
+tool changes. An Atlas on 2.2.0 or later gets this one from Settings › About.
+
+### Added
+- **`SECURITY.md`**: how to report a vulnerability privately (GitHub's private reporting, now
+  turned on, or a mail), which versions get fixes, what is in scope.
+
+### Fixed
+- The REST API's OpenAPI description (`/.well-known/openapi.json`) gives the running version of
+  Atlas instead of a fixed `1.0.0`.
+
+### Changed
+- Every change is now also tested on Windows, where the desktop app will run, and the viewer's
+  own checks run too: TypeScript, its runtime tests and the browser goldens.
+- The workflows' Actions are pinned by commit, and Dependabot proposes their updates and the
+  build tools' once a month.
+- A release tag publishes to PyPI from GitHub (Trusted Publishing), with no token on anyone's
+  machine.
+
 ## [2.12.0] - 2026-12-02
 
 A note an agent fills from a mail or a web page can no longer leave orders for the next AI that
