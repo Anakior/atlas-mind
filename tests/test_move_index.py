@@ -22,7 +22,9 @@ OLD = time.time() - 3600
 
 class TestMoveIndex(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="atlas-move-index-"))
+        # Resolved, like the content root the config hands the engine: Windows may give the temp
+        # folder a short 8.3 name (C:\Users\RUNNER~1 on GitHub's runners).
+        self.tmp = Path(tempfile.mkdtemp(prefix="atlas-move-index-")).resolve()
         self.content = self.tmp / "content"
         self.index = self.tmp / "_backlinks.json"
         self._write("notes/b.md", "# B\n")

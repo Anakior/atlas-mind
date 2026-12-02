@@ -98,7 +98,9 @@ class CliMindTest(unittest.TestCase):
     (the init tests want to control its existence)."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="atlas-cli-"))
+        # Resolved, as the config resolves the mind's root: Windows may hand out a short 8.3
+        # name for the temp folder (C:\Users\RUNNER~1 on GitHub's runners).
+        self.tmp = Path(tempfile.mkdtemp(prefix="atlas-cli-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.mind = self.tmp / "mind"
 

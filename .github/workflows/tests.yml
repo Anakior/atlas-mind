@@ -86,8 +86,10 @@ jobs:
         working-directory: src/viewer/build
         timeout-minutes: 8
 
+      # Slower than Linux (4 cores, costlier processes and git): bounded so a hang shows.
       - name: Run test suite
         run: python tests/run_parallel.py
+        timeout-minutes: 30
 
   bundle:
     name: Viewer bundle matches its sources
