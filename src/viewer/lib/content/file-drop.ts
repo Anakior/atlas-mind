@@ -9,10 +9,9 @@
 import { t } from '../core/i18n';
 import { requestError, setStatus } from '../core/net';
 import { docHash, replaceRoute } from '../core/route';
-import { currentFile, editMode, editTextarea, isServerMode } from '../core/state';
+import { currentFile, editMode, sourceEditor, isServerMode } from '../core/state';
 import { fileMap } from '../core/tree';
 import { treeEl } from '../core/dom-refs';
-import { mdInsertAtCursor } from './tags';
 import { IMAGE_EXTS, docRenderer } from './doc-renderer';
 import { refreshTreeOrReload } from '../modals/new-file-modal';
 
@@ -152,7 +151,7 @@ async function sendToNote(files: File[], pasted: boolean): Promise<void> {
       const rel = path.slice(folder.length);
       const dest = /[\s()<>]/.test(rel) ? '<' + rel + '>' : rel;
 
-      mdInsertAtCursor(IMAGE_EXTS.includes(extOf(rel)) ? '![](' + dest + ')' : '[' + rel + '](' + dest + ')');
+      sourceEditor?.insert(IMAGE_EXTS.includes(extOf(rel)) ? '![](' + dest + ')' : '[' + rel + '](' + dest + ')');
     } catch (e) {
       setStatus((e as Error).message, 'err');
     }
@@ -175,7 +174,7 @@ class FileDrop {
     document.addEventListener('paste', (e) => {
       const files = Array.from(e.clipboardData?.files || []);
 
-      if (!editMode || e.target !== editTextarea || !files.length) return;
+      if (!editMode || !(e.target as Element).closest?.('#md-editor') || !files.length) return;
       e.preventDefault();
       sendToNote(files, true);
     });
@@ -195,7 +194,7 @@ class FileDrop {
   private target(e: DragEvent, moving = false): Target | null {
     const el = e.target as Element;
 
-    if (!moving && editMode && el === editTextarea) return 'note';
+    if (!moving && editMode && el.closest('#md-editor')) return 'note';
     if (!treeEl.contains(el)) return null;
     const dir = el.closest('[data-dir-path]') as HTMLElement | null;
 

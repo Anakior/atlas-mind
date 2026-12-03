@@ -78,6 +78,7 @@ class _InProcessMind(unittest.TestCase):
             subprocess.run(["git", *args], cwd=self.root, env=_GIT_ENV, check=True)
         cfg = AtlasConfig.load(root=self.root, env={})
         _s.CONFIG = cfg
+        _s._fs_case_insensitive = None  # probed on this mind, not on an earlier test's (maybe deleted) one
         _s._CTX = AppContext.build(cfg, _s.build_store(cfg))
 
     def tearDown(self):

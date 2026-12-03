@@ -8,6 +8,57 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-03
+
+### Changed
+- **A real editor for your notes.** Editing a doc now uses CodeMirror: the Markdown is lightly
+  coloured (headings, bold, links, code, the frontmatter dimmed), Ctrl+Z / Ctrl+Y undo and redo
+  reliably, Ctrl+F finds and replaces, Enter carries a list or a quote on to the next line, and
+  `[[` offers your docs as you type. It loads on your first edit only, so reading costs nothing
+  more.
+- **The editor reads like the doc.** Away from the line you are writing, the Markdown marks step
+  aside: headings at their size, bold and italics without their stars, links as they read, tasks
+  as boxes you tick with a click, all in the reading page's type. The line you are on shows
+  everything, to edit it. Ctrl+click (Cmd+click on a Mac) opens a link in a new tab, and the edit
+  stays open. Pictures show in place, tables are drawn as tables, and the frontmatter folds into a
+  "Properties" block (lists as pills); a click on either brings its Markdown back. The side
+  preview is gone, on a computer and on a phone: the editor is the preview. A **Source** button
+  in the toolbar shows the Markdown as written everywhere, and Atlas remembers the choice. The
+  toolbar's buttons are proper icons now, each with its tooltip.
+- **No separate edit mode any more.** An Edit button sits in the header, before the pin and the ⋯
+  menu. The editor opens in the reading column at the passage you were reading, the cursor on it,
+  and saving or cancelling brings you back to the passage you were editing. While you edit, the
+  header is the one edit bar, at the same height: the formatting buttons, then Cancel and Save.
+  The "On this doc" panel stays beside the editor: its outline follows what you write and takes
+  you to a heading, a note's row selects its passage, and a link opens in a new tab, so the edit
+  stays open.
+- Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
+  included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
+  keeps it when saved, and that mark no longer counts as a change made meanwhile.
+- **A save never makes a copy any more.** When a doc changed while you were editing it (your AI,
+  another tab, someone else), Atlas merges both sets of changes. Only when the two touched the same
+  lines does it ask, passage by passage, what to keep: both versions (the default, so nothing is
+  lost), yours or the other. The "(my version)" copy is gone. A ticked box or an added tag merges
+  the same way instead of reloading the doc.
+- While you edit a doc, a banner says when someone writes to it meanwhile, and which AI did, so
+  you know the save will merge. Only the people allowed to read the doc are told.
+- **Hidden characters go from your own saves too**, as they already did from an AI's writes:
+  text pasted from a mail or a web page can no longer slip in invisible instructions for your AI.
+  A notice says how many were removed, and the Activity shows it.
+
+### Fixed
+- The editor's Write / Preview switch, meant for phones, showed on a computer too.
+- In the editor, the next lines of a long list item started back under its bullet; they now start
+  under its text.
+- The "On this doc" panel covered the right of the text unless the window was very wide. The text
+  keeps clear of it now: centred while there is room for both, beside the panel otherwise.
+- In the light theme, the selected option of a segmented control (New doc, the editor on a phone)
+  was unreadable.
+- The "On this doc" panel could come back over the editor when you started editing a doc right
+  after opening it.
+- On a phone, the "On this doc" panel you had just opened could close by itself, when the doc's
+  links or notes finished loading or the address bar folded away.
+
 ## [2.12.1] - 2026-12-02
 
 Housekeeping before the 3.0: a security policy, and more of Atlas checked on every change. No

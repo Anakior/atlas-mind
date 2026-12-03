@@ -92,7 +92,7 @@ jobs:
         timeout-minutes: 30
 
   bundle:
-    name: Viewer bundle matches its sources
+    name: Viewer bundles match their sources
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,7 +111,7 @@ jobs:
         working-directory: src/viewer/build
 
       - name: Compare with the committed one
-        run: git diff --exit-code --stat -- src/viewer/vendor/app.bundle.js
+        run: git diff --exit-code --stat -- src/viewer/vendor/app.bundle.js src/viewer/vendor/codemirror.min.js
 
   viewer:
     name: Viewer types, runtime tests and goldens

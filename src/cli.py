@@ -2145,8 +2145,8 @@ def _copy_who(dest: Path) -> list:
 
 
 def _beside(dest: Path, rel: str) -> str:
-    """Where this copy's version of a note goes when both sides changed it, the viewer's
-    way: "<note> (my version).md", numbered when taken."""
+    """Where this copy's version of a note goes when git cannot merge both sides' changes:
+    "<note> (my version).md", numbered when taken."""
     try:
         suffix = "ma version" if AtlasConfig.load(root=dest).lang == "fr" else "my version"
     except AtlasConfigError:

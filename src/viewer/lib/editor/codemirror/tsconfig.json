@@ -1,0 +1,19 @@
+{
+  "//": "Type-checks the CodeMirror source editor, built apart into vendor/codemirror.min.js. Kept out of ../../tsconfig.json: it imports the @codemirror packages, which live in build/node_modules (the app bundle imports no package). It shares one global type file with the viewer: ../../types/source-editor.ts, the contract between the two.",
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2021", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": [],
+    "paths": { "*": ["../../../build/node_modules/*"] }
+  },
+  "include": ["*.ts", "../../types/source-editor.ts"]
+}

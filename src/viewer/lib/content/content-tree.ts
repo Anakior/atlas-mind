@@ -65,19 +65,39 @@ export async function loadContent(file: FileNode): Promise<string> {
   return text;
 }
 
-// Every write of a whole doc says which text it started from (base_content): the server then answers
-// 409 with its current text instead of overwriting a doc that changed meanwhile.
-export async function putDoc(body: FilePutBody): Promise<{ ok: true; mtime: number } | { ok: false; current: string }> {
+// Every write of a whole doc says which text it started from (base_content). If the doc changed
+// meanwhile, the server merges and sends back what it wrote (`merged`), or answers 409 with its current
+// text and the passages both sides changed.
+export async function putDoc(
+  body: FilePutBody,
+): Promise<
+  | { ok: true; mtime: number; written?: string; merged: boolean; hiddenRemoved: number }
+  | { ok: false; current: string; chunks: MergeChunk[] }
+> {
   const res = await fetch('/api/file', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
 
-  if (res.status === 409) return { ok: false, current: ((await res.json()) as { current?: string }).current ?? '' };
-  if (!res.ok) throw requestError(res.status);
+  if (res.status === 409) {
+    const refused = (await res.json()) as { current?: string; chunks?: MergeChunk[] };
+    const current = refused.current ?? '';
 
-  return { ok: true, mtime: ((await res.json()) as { mtime?: number }).mtime || Math.floor(Date.now() / 1000) };
+    // Without passages, the whole doc is the one passage to settle.
+    return { ok: false, current, chunks: refused.chunks ?? [{ mine: body.content, theirs: current }] };
+  }
+  if (!res.ok) throw requestError(res.status);
+  // `written`: the text saved when it is not the one sent (merged, or hidden characters dropped).
+  const saved = (await res.json()) as { mtime?: number; written?: string; merged?: string; hidden_removed?: number };
+
+  return {
+    ok: true,
+    mtime: saved.mtime || Math.floor(Date.now() / 1000),
+    written: saved.written,
+    merged: !!saved.merged,
+    hiddenRemoved: saved.hidden_removed ?? 0,
+  };
 }
 
 // Shared with the todo widget + showWelcome; exported here as the common owner those modules import.

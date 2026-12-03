@@ -9,10 +9,10 @@
 import { t } from '../core/i18n';
 import { escapeHtml } from '../core/utils';
 import { fileMap } from '../core/tree';
-import { contentEl, breadcrumbPath, breadcrumbDate, breadcrumbActions, tocPanel } from '../core/dom-refs';
+import { contentEl } from '../core/dom-refs';
 import { editMode, setCurrentFile } from '../core/state';
 import { editor } from '../editor/editor';
-import { docRenderer } from './doc-renderer';
+import { docRenderer, showPageChrome } from './doc-renderer';
 
 export class TagBrowsePage {
   showTag(tag: string): void {
@@ -55,12 +55,7 @@ export class TagBrowsePage {
         if (f) void docRenderer.open(f);
       }),
     );
-    breadcrumbPath.textContent = '#' + tag;
-    breadcrumbDate.textContent = '';
-    breadcrumbActions.classList.add('hidden');
-    breadcrumbActions.classList.remove('flex');
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
+    showPageChrome('#' + tag);
     document.querySelectorAll('.tree-item').forEach((el) => el.classList.remove('active'));
   }
 }
