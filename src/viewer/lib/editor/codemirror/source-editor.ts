@@ -6,11 +6,12 @@
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, drawSelection, keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { HighlightStyle, Language, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, Language, ensureSyntaxTree, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { deleteMarkupBackward, insertNewlineContinueMarkup, markdownLanguage } from '@codemirror/lang-markdown';
 import { search, searchKeymap } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import type { MarkdownConfig, MarkdownParser } from '@lezer/markdown';
+import type { SyntaxNode } from '@lezer/common';
 import { tags } from '@lezer/highlight';
 import { livePreview } from './live-preview';
 
@@ -132,6 +133,7 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
         indentUnit.of('  '),
         EditorState.tabSize.of(2),
         EditorView.lineWrapping,
+        EditorView.scrollMargins.of(() => ({ top: options.topInset() })),
         search({ top: true }),
         autocompletion({ override: [wikilinks(options.wikilinks)], icons: false }),
         EditorState.phrases.of(options.phrases),
@@ -182,6 +184,36 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
     },
     insert: (text) => edit(view.state.replaceSelection(text)),
     setSource: (on) => view.dispatch({ effects: mode.reconfigure(on ? sourceMode : preview) }),
+    reveal: (line, offset) => {
+      const { doc } = view.state;
+      const at = doc.line(Math.min(line + 1, doc.lines)).from;
+      let cursor = at;
+
+      for (let node: SyntaxNode | null = ensureSyntaxTree(view.state, at, 200)?.resolve(at, 1) ?? null; node; node = node.parent)
+        if (node.name === 'Table' || node.name === 'Frontmatter') cursor = Math.min(node.to + 1, doc.length);
+      view.dispatch({ selection: { anchor: cursor }, effects: EditorView.scrollIntoView(at, { y: 'start', yMargin: offset }) });
+    },
+    lineAt: (y) => {
+      const { doc } = view.state;
+      let block = view.lineBlockAtHeight(y - view.documentTop);
+
+      // A blank line is in no block of the reading page: the next line with text.
+      while (!doc.lineAt(block.from).text.trim() && block.to < doc.length) block = view.lineBlockAt(block.to + 1);
+      const top = block.top + view.documentTop;
+      const line = doc.lineAt(block.from).number - 1;
+      const span = doc.lineAt(block.to).number - line;
+
+      return top >= y ? { line, offset: top - y } : { line: line + ((y - top) / block.height) * span, offset: 0 };
+    },
+    select: (text) => {
+      const at = text ? view.state.doc.toString().indexOf(text) : -1;
+
+      if (at < 0) return false;
+      view.dispatch({ selection: { anchor: at, head: at + text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
+
+      return true;
+    },
     destroy: () => view.destroy(),
   };
 }

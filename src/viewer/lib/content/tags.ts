@@ -32,6 +32,11 @@ export function stripFrontmatter(text: string): string {
   return text.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/, '');
 }
 
+// The lines stripFrontmatter takes off: the doc's line its body starts on.
+export function frontmatterLines(text: string): number {
+  return text.slice(0, text.length - stripFrontmatter(text).length).split(/\r\n?|\n/).length - 1;
+}
+
 export function folderTagsOf(path: string): string[] {
   return path
     .split('/')

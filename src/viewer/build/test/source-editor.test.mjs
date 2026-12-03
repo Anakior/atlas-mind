@@ -27,7 +27,7 @@ function sourceEditor() {
     window.document.body.appendChild(host);
     const editor = window.AtlasCodeMirror.create(host, {
       doc, label: '', source: false, onChange() {}, wikilinks: () => [], keys: {}, phrases: {},
-      openLink() {}, imageUrl: (src) => (/^https?:/.test(src) ? null : '/m/' + src), render: (md) => '<table><tr><td>' + md.split('\n').length + ' rows</td></tr></table>',
+      openLink() {}, topInset: () => 0, imageUrl: (src) => (/^https?:/.test(src) ? null : '/m/' + src), render: (md) => '<table><tr><td>' + md.split('\n').length + ' rows</td></tr></table>',
       ...options,
     });
 
@@ -191,5 +191,27 @@ test('Source shows the Markdown as written, and switches back to the live previe
   ed.setSource(false);
   assert.deepEqual(lines(ed), ['', 'Title', '']);
   assert.equal(ed.host.querySelector('.cm-editor.cm-source'), null);
+  ed.destroy();
+});
+
+test('reveal puts the cursor on a line, or just past the table it is in', () => {
+  const ed = create('# T\n\npara\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nafter\n');
+
+  ed.reveal(2, 0);
+  ed.insert('X');
+  assert.equal(ed.text(), '# T\n\nXpara\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nafter\n');
+  ed.reveal(5, 0);
+  ed.insert('Y');
+  assert.equal(ed.text(), '# T\n\nXpara\n\n| a | b |\n| - | - |\n| 1 | 2 |\nY\nafter\n');
+  ed.destroy();
+});
+
+test('select finds a passage, and says when it is not there', () => {
+  const ed = create('one two three two\n');
+
+  assert.equal(ed.select('two'), true);
+  ed.insert('2');
+  assert.equal(ed.text(), 'one 2 three two\n');
+  assert.equal(ed.select('four'), false);
   ed.destroy();
 });

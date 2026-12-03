@@ -13,6 +13,14 @@ interface SourceEditor {
   insert(text: string): void;
   // The Markdown as written everywhere (true), or the live preview.
   setSource(on: boolean): void;
+  // Line `line` (from 0) shown `offset` px under the page's sticky bars, the cursor on it (past a table
+  // or the frontmatter, which would open).
+  reveal(line: number, offset: number): void;
+  // The line with text at the page's height y (viewport) or just below: how far below y it starts, or
+  // the place of y inside it as a fraction of the line (offset 0).
+  lineAt(y: number): { line: number; offset: number };
+  // The first occurrence of text selected and shown; false if the text is not there.
+  select(text: string): boolean;
   destroy(): void;
 }
 
@@ -34,4 +42,6 @@ interface SourceEditorOptions {
   imageUrl(src: string): string | null;
   // A block of the doc (a table) as the reading page renders it: sanitized HTML.
   render(markdown: string): string;
+  // The height of the page's sticky bars over the editor, which the cursor is kept out from under.
+  topInset(): number;
 }

@@ -23,6 +23,12 @@ highlights, not every commit — and versioning tracks the PyPI package.
   preview is gone, on a computer and on a phone: the editor is the preview. A **Source** button
   in the toolbar shows the Markdown as written everywhere, and Atlas remembers the choice. The
   toolbar's buttons are proper icons now, each with its tooltip.
+- **No separate edit mode any more.** An Edit button sits in the header, before the pin and the ⋯
+  menu. The editor opens in the reading column at the passage you were reading, the cursor on it,
+  and saving or cancelling brings you back to the passage you were editing. While you edit, the
+  header is the one edit bar, at the same height: the formatting buttons, then Cancel and Save. The "On this doc" panel stays beside
+  the editor: its outline follows what you write and takes you to a heading, a note's row selects
+  its passage, and a link opens in a new tab, so the edit stays open.
 - Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
   included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
   keeps it when saved, and that mark no longer counts as a change made meanwhile.

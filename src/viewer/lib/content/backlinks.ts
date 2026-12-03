@@ -8,9 +8,10 @@
 // loadBacklinksIndex is read by graph/mind-graph.ts.
 
 import { IS_OFFLINE_BUILD, EMBED_BACKLINKS } from '../core/data-csrf';
-import { currentView } from '../core/state';
+import { currentView, editMode } from '../core/state';
 import { fileMap } from '../core/tree';
 import { docRenderer } from './doc-renderer';
+import { openDocInNewTab } from './doc-links';
 import { docPanel } from './doc-panel';
 
 // Value type of backlinksIndex; single-file, so not promoted to interface/.
@@ -56,7 +57,7 @@ export async function loadBacklinksIndex(): Promise<Record<string, BacklinkEntry
 }
 
 // The open doc's links in the panel: the docs that link to it, those it links to, and those that
-// share its tags (most shared first, then the most recent).
+// share its tags (most shared first, then the most recent). Beside the editor, one opens in a new tab.
 export async function renderBacklinksFor(file: FileNode): Promise<void> {
   const view = currentView();
   const idx = await loadBacklinksIndex();
@@ -77,6 +78,6 @@ export async function renderBacklinksFor(file: FileNode): Promise<void> {
     : [];
 
   docPanel.setLinks(incoming.length || outgoing.length || related.length
-    ? { incoming, outgoing, related, open: (f) => void docRenderer.open(f) }
+    ? { incoming, outgoing, related, open: (f) => (editMode ? openDocInNewTab(f) : void docRenderer.open(f)) }
     : null);
 }

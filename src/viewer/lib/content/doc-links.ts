@@ -50,7 +50,12 @@ export function openInNewTab(target: string, wikilink: boolean, docPath: string)
   }
   const f = docAt(new URL(href, location.href));
 
-  window.open(f ? url('/') + docHash(f.path) : href, '_blank', 'noopener');
+  if (f) openDocInNewTab(f);
+  else window.open(href, '_blank', 'noopener');
+}
+
+export function openDocInNewTab(file: FileNode): void {
+  window.open(url('/') + docHash(file.path), '_blank', 'noopener');
 }
 
 contentEl.addEventListener('click', (e) => {

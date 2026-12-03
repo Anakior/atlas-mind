@@ -39,10 +39,15 @@
   .md-tb-btn:hover { background: rgb(var(--ink-100) / 0.06); color: rgb(var(--ink-100)); }
   .md-tb-btn:has(.md-tb-i) { padding: 6px 8px; min-width: 0; }
   .md-tb-i { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  /* The edit view fills the screen under the header. */
-  .md-edit { height: calc(100vh - 11rem); height: calc(100dvh - 11rem); }
+  /* Editing, the header is the edit bar: the doc's path steps aside for the toolbar, which scrolls
+     sideways when the bar is short, then Cancel / Save. */
+  #breadcrumb.is-editing :is(#breadcrumb-path, #breadcrumb-date, #breadcrumb-sharedby) { display: none; }
+  /* One height for every control of the header, so it keeps its height whatever the state. */
+  #breadcrumb-actions > button, #btn-more, .md-toolbar .md-tb-btn { height: 28px; }
+  .md-toolbar { display: flex; flex: 1; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .md-toolbar .md-tb-btn { flex-shrink: 0; white-space: nowrap; }
   .md-tb-toggle.is-on { background: rgb(var(--accent) / 0.16); color: rgb(var(--ink-100)); }
-  .md-tb-sep { width: 1px; background: #2a2a32; margin: 3px 4px; }
+  .md-tb-sep { flex-shrink: 0; width: 1px; height: 16px; background: rgb(var(--ink-100) / .1); margin: 0 6px; }
   /* Single backdrop for ALL overlays/modals — one source of truth so they never
      drift apart (matches the Tasks view: navy tint + 12px blur). */
   .overlay-backdrop {

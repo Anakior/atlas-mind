@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mind, open } from './mock-mind';
+import { mind, open, sourceText } from './mock-mind';
 
 // GOLDEN L — the "On this doc" panel (lib/content/doc-panel.ts): one state, drawn by the runtime.
 //   - the outline comes from the Markdown, its ids from the render (a repeated heading gets -2);
 //   - the links come from the backlinks index, and one of them opens its doc;
 //   - the notes come from the server, and a row opens the note on its passage;
 //   - nothing to show: no panel and no handle; Ctrl+J hides it for this doc, and it stays hidden;
-//   - never beside the editor, back once the edit is over.
+//   - beside the editor too: its outline follows the text and takes the editor to a heading, and a
+//     link opens in a new tab, so the edit stays.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -81,17 +82,27 @@ test('L4 — Ctrl+J hides the panel for this doc, and it stays hidden', async ({
   await expect(panel(page)).toBeVisible();
 });
 
-test('L5 — never beside the editor, back once the edit is over', async ({ page }) => {
-  await mind(page, { 'docs/o.md': OUTLINED });
+test('L5 — beside the editor, the outline follows the text and takes the editor there; a link opens in a new tab', async ({ page, context }) => {
+  await backlinks(page, { 'docs/o.md': { in: ['docs/b.md'], out: [] } });
+  await mind(page, { 'docs/o.md': OUTLINED, 'docs/b.md': '# B\n\nsee [[o]]\n' });
   await open(page, 'docs/o.md');
-  await expect(panel(page)).toBeVisible();
-
   await page.keyboard.press('e');
   await page.locator('#md-editor .cm-content').waitFor();
-  await expect(panel(page)).toBeHidden();
-  await expect(page.locator('#toc-show')).toBeHidden();
+  const entries = page.locator('#toc-list a');
 
-  await page.locator('#btn-cancel').click();
-  await expect(page.locator('#md-editor')).toHaveCount(0);
   await expect(panel(page)).toBeVisible();
+  await expect(entries).toHaveText(['Start', 'Detail', 'Start']);
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\n## Added');
+  await expect(entries).toHaveText(['Start', 'Detail', 'Start', 'Added']);
+
+  await entries.nth(1).click();
+  await page.keyboard.type('X');
+  await expect.poll(() => sourceText(page)).toContain('\nX### Detail\n');
+
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.locator('#toc-links [data-conn="docs/b.md"]').click()]);
+
+  await tab.waitForLoadState('domcontentloaded');
+  expect(decodeURIComponent(new URL(tab.url()).hash)).toBe('#docs/b.md');
+  await expect(page.locator('#md-editor')).toHaveCount(1);
 });

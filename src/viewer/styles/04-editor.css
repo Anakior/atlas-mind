@@ -27,13 +27,15 @@
   }
   /* The source editor (CodeMirror, lib/editor/codemirror/): the theme's tokens over its own base theme
      (the id outweighs its generated classes), the Markdown marks quieter than the text they frame. */
-  #md-editor { display: flex; min-height: 0; }
-  #md-editor .cm-editor { flex: 1; min-width: 0; height: 100%; background: transparent; color: rgb(var(--ink-100)); }
+  #md-editor .cm-editor { background: transparent; color: rgb(var(--ink-100)); }
+  /* The search panel sticks under the header, as the page scrolls. */
+  #md-editor .cm-panels-top { top: var(--crumb-h, 3rem); }
   #md-editor .cm-editor.cm-focused { outline: none; }
   /* The live preview (lib/editor/codemirror/live-preview.ts) reads in the reading page's type. */
   #md-editor .cm-scroller { font-family: 'Lora', Georgia, serif; font-size: 1.0625rem; line-height: 1.7; }
-  #md-editor .cm-content { padding: 20px 0; caret-color: rgb(var(--accent)); }
-  #md-editor .cm-line { padding: 0 20px; }
+  /* In line with the reading column; room below the last line, to write it at mid-height. */
+  #md-editor .cm-content { padding: 0 0 30vh; caret-color: rgb(var(--accent)); }
+  #md-editor .cm-line { padding: 0; }
   #md-editor .cm-cursor { border-left: 2px solid rgb(var(--accent)); }
   #md-editor .cm-selectionBackground { background: rgb(var(--accent) / .3); }
   #md-editor .md-h { font-weight: 700; }
@@ -64,7 +66,7 @@
   #md-editor .cm-remote-image::before { content: '🖼'; font-size: .85em; margin-right: .3em; opacity: .7; }
   #md-editor .cm-image-missing::before { content: '⚠️'; font-size: .85em; margin-right: .3em; }
   /* Tables and the properties, drawn as blocks: a click brings their Markdown back. */
-  #md-editor .cm-block { margin: .25em 20px; white-space: normal; cursor: text; } /* the rendered HTML's newlines are not text */
+  #md-editor .cm-block { margin: .25em 0; white-space: normal; cursor: text; } /* the rendered HTML's newlines are not text */
   #md-editor .cm-table-block { max-width: none; font-size: 1em; overflow-x: auto; }
   #md-editor .cm-table-block table { margin: .5em 0; }
   #md-editor .cm-properties { padding: .55em .8em; border: 1px solid rgb(var(--line) / .1); border-radius: 8px; background: rgb(var(--ink-100) / .03); font-family: 'Manrope', system-ui, sans-serif; font-size: 13px; }

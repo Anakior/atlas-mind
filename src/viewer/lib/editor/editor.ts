@@ -4,13 +4,15 @@
 // (content/tag-browse.ts) call leaveEditMode when leaving a doc.
 //
 // Editor owns the markdown toolbar and the edit mode: one editor, CodeMirror 6 (./codemirror), loaded
-// on the first edit and living in #md-editor. Its live preview is the doc as it reads; the toolbar's
-// Source button shows the Markdown as written, by reconfiguring the same editor, so caret / focus
-// survive (golden E). Kept imperative on purpose: no vDOM reconciliation here. The [[wikilink]]
+// on the first edit and living in #md-editor, in the reading column; the header is its bar (the
+// toolbar, then Cancel / Save). It opens at the passage being read
+// and reading comes back to the one edited (content/doc-position.ts); the panel stays beside it, with
+// the outline of its text. Its live preview is the doc as it reads; the toolbar's Source button shows
+// the Markdown as written, by reconfiguring the same editor, so caret / focus survive (golden E). Kept imperative on purpose: no vDOM reconciliation here. The [[wikilink]]
 // candidates come from ./wikilinks; full-text search is its own concern in ./search.
 
 import { CM_PHRASES, LANG, t } from '../core/i18n';
-import { btnEdit, btnSave, btnCancel, contentEl } from '../core/dom-refs';
+import { btnEdit, btnSave, btnCancel, breadcrumbActions, byId, contentEl } from '../core/dom-refs';
 import { editMode, setEditMode, sourceEditor, setSourceEditor, currentFile, isServerMode } from '../core/state';
 import { url } from '../core/data-csrf';
 import { loadScript } from '../core/load-script';
@@ -20,6 +22,8 @@ import { Dialogs } from '../modals/dialogs';
 import { markdown } from '../content/markdown';
 import { canEdit, docRenderer, syncDocActions } from '../content/doc-renderer';
 import { openInNewTab } from '../content/doc-links';
+import { readingSpot, scrollToSpot, visibleTop } from '../content/doc-position';
+import { frontmatterLines, stripFrontmatter } from '../content/tags';
 import { sse } from '../core/sse-coord';
 import { docPanel } from '../content/doc-panel';
 import { toast } from '../ui/toast';
@@ -90,8 +94,13 @@ export class Editor {
   // Source or live preview: the last choice, for the next edit.
   private static readonly SOURCE_KEY = 'editor-source';
 
-  // The local draft's debounce timer, cleared on exit.
+  // The local draft's and the panel outline's debounce timer, cleared on exit.
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
+  // The header's height while editing, for the search panel to stick under it.
+  private readonly header = new ResizeObserver(([entry]) =>
+    document.documentElement.style.setProperty('--crumb-h', (entry.target as HTMLElement).offsetHeight + 'px'));
+  // The toolbar, in the header while editing.
+  private toolbar: HTMLElement | null = null;
   private wikilinks = new Wikilinks();
   // The text the session started from: sent with the save so the server merges with a doc that changed
   // meanwhile, and compared with the editor's text to know if anything would be lost.
@@ -216,9 +225,11 @@ export class Editor {
       else Editor.writeDraft(path, null);
     }
 
+    // Where the reading was: the editor opens there, in the reading column.
+    const spot = readingSpot();
+
     setEditMode(true);
-    contentEl.classList.remove('max-w-4xl', 'px-10', 'py-10', 'prose', 'prose-invert');
-    contentEl.classList.add('max-w-none', 'px-4', 'py-4');
+    contentEl.classList.remove('prose', 'prose-invert');
 
     const wrap = document.createElement('div');
 
@@ -227,8 +238,7 @@ export class Editor {
     const source = localStorage.getItem(Editor.SOURCE_KEY) === '1';
     const toolbar = document.createElement('div');
 
-    toolbar.className =
-      'flex flex-wrap items-center gap-1 px-3 py-2 border subtle-border rounded-t-md bg-navy-800';
+    toolbar.className = 'md-toolbar';
     toolbar.innerHTML = Editor.MD_TOOLBAR_HTML;
 
     const sourceBtn = toolbar.querySelector('[data-source]')!;
@@ -236,14 +246,16 @@ export class Editor {
     sourceBtn.classList.toggle('is-on', source);
     sourceBtn.setAttribute('aria-pressed', String(source));
 
-    // The editor alone: its live preview is the doc as it reads.
+    // The editor alone, on the page: its live preview is the doc as it reads.
     const host = document.createElement('div');
 
     host.id = 'md-editor';
-    host.className = 'flex-1 min-h-0 border-l border-r border-b subtle-border rounded-b-md overflow-hidden bg-navy-900';
 
-    wrap.appendChild(toolbar);
     wrap.appendChild(host);
+    // The header becomes the edit bar: the toolbar, then Cancel and Save where the pencil was.
+    byId('breadcrumb').classList.add('is-editing');
+    breadcrumbActions.before(toolbar);
+    this.toolbar = toolbar;
 
     contentEl.innerHTML = '';
     contentEl.appendChild(wrap);
@@ -264,6 +276,7 @@ export class Editor {
       openLink: (target, wikilink) => openInNewTab(target, wikilink, path),
       imageUrl: (src) => markdown.imageUrl(src, path),
       render: (md) => markdown.render(md, path, true),
+      topInset: () => byId('breadcrumb').offsetHeight,
     });
 
     setSourceEditor(ed);
@@ -282,12 +295,14 @@ export class Editor {
       ed.setSource(on);
       ed.focus();
     });
+    this.header.observe(byId('breadcrumb'));
+    if (spot) ed.reveal(spot.line, spot.offset);
     ed.focus();
 
     syncDocActions(currentFile);
     // Extensions hook: entering edit mode (hide their doc actions).
     document.dispatchEvent(new CustomEvent('atlas:edit-enter'));
-    docPanel.apply();
+    this.showOutline();
   }
 
   private async saveEdit(): Promise<void> {
@@ -352,35 +367,53 @@ export class Editor {
     await this.saveEdit();
   }
 
-  // Back to reading the doc, through the normal rendering (frontmatter off, tags, notes, links). Its
-  // text is in hand (saved, or the one the session started from), so nothing is fetched.
+  // Back to reading the doc, through the normal rendering (frontmatter off, tags, notes, links), at the
+  // passage being edited. Its text is in hand (saved, or the one the session started from), so
+  // nothing is fetched.
   exitEditMode(): void {
+    const spot = sourceEditor && document.querySelector('main')!.scrollTop > 0 ? sourceEditor.lineAt(visibleTop()) : null;
+
     this.leaveEditMode();
-    if (currentFile) void docRenderer.show(currentFile);
+    if (currentFile) void docRenderer.show(currentFile).then(() => spot && scrollToSpot(spot));
   }
 
   // Leave the session for another page: tear it down, the next page renders itself.
   leaveEditMode(): void {
     this.teardownEditSession();
     setEditMode(false);
-    contentEl.classList.add('max-w-4xl', 'px-10', 'py-10', 'prose', 'prose-invert');
-    contentEl.classList.remove('max-w-none', 'px-4', 'py-4');
+    contentEl.classList.add('prose', 'prose-invert');
   }
 
-  // The text changed: the local draft follows, after a pause.
+  // The text changed: the local draft and the panel's outline follow, after a pause.
   private changed(path: string): void {
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = setTimeout(() => {
       const text = sourceEditor?.text();
 
       if (text !== undefined) Editor.writeDraft(path, text === this.editBase ? null : text);
+      this.showOutline();
     }, 400);
+  }
+
+  // The panel's outline, from the editor's text: an entry takes the editor to its heading.
+  private showOutline(): void {
+    const text = sourceEditor?.text();
+
+    if (text === undefined) return;
+    docPanel.setOutline(markdown.outlineOf(stripFrontmatter(text), frontmatterLines(text)), (item) => {
+      sourceEditor?.reveal(item.line, 0);
+      sourceEditor?.focus();
+    });
   }
 
   // Clear the timer and destroy the source editor, so nothing survives the session.
   private teardownEditSession(): void {
     sourceEditor?.destroy();
     setSourceEditor(null);
+    this.header.disconnect();
+    this.toolbar?.remove();
+    this.toolbar = null;
+    byId('breadcrumb').classList.remove('is-editing');
     this.changedBanner = null; // the next session makes its own
 
     // Dropped, not flushed: after a save or a discard the draft is already gone and must stay so.

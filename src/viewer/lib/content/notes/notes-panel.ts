@@ -6,7 +6,7 @@
 // notesStore.copyAllNotes reads it for the markdown export.
 
 import { contentEl } from '../../core/dom-refs';
-import { currentView } from '../../core/state';
+import { currentView, editMode, sourceEditor } from '../../core/state';
 import { docPanel } from '../doc-panel';
 import { noteAnchor } from './note-anchor';
 import { notePopover } from './note-popover';
@@ -37,7 +37,14 @@ export class NotesPanel {
   }
 
   // A row of the panel: the passage it is on, with its note open; an orphan opens on the row itself.
+  // Beside the editor, the passage is selected in it and the note opens on the row.
   private static open(note: NoteResolved, row: Element): void {
+    if (editMode && sourceEditor) {
+      sourceEditor.select(note.exact);
+      notePopover.openNotePopForExisting(note, row);
+
+      return;
+    }
     const mark = contentEl.querySelector('mark.kb-annot[data-note-id="' + CSS.escape(note.id) + '"]');
 
     if (mark) {

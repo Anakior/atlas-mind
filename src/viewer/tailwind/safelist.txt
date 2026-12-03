@@ -350,7 +350,6 @@ border-b
 border-l
 border-navy-500
 border-navy-600
-border-r
 border-t
 borrows
 both
@@ -362,6 +361,7 @@ box
 branche.
 branchement
 brand
+breadcrumb
 breadcrumb-actions
 breadcrumb-date
 breadcrumb-path
@@ -1108,6 +1108,7 @@ has
 has-update
 haute
 have
+heading
 health
 healthTabCont
 healthTabStale
@@ -1353,6 +1354,7 @@ is-anchored
 is-busy
 is-collapsed
 is-copied
+is-editing
 is-high
 is-morphing
 is-on
@@ -1568,7 +1570,6 @@ max-h-64
 max-h-[28vh]
 max-h-[32vh]
 max-height:
-max-w-4xl
 max-w-md
 max-w-none
 maximumFractionDigits:
@@ -1597,6 +1598,7 @@ md-quote
 md-strike
 md-strong
 md-tb-toggle
+md-toolbar
 me
 me:
 meantime
@@ -1639,7 +1641,6 @@ met
 mets-la
 middle
 min
-min-h-0
 min-w-0
 min.
 minAgo
@@ -1851,6 +1852,7 @@ offlineDisabled
 offlineMissing
 offlinePrefix
 offlineTitle
+offset
 ok
 ol
 old
@@ -1902,12 +1904,12 @@ out
 outgoingLinks
 outils
 outline
+outline,
 outside
 ouverte.
 ouvre
 ouvrir
 over
-overflow-hidden
 overflow-y-auto
 own
 own.
@@ -1933,6 +1935,7 @@ palette-input
 palette-list
 paletteResultsCapped
 pan
+panel
 panel-divider
 par
 pareils.
@@ -2072,7 +2075,6 @@ push
 px
 px-1
 px-1.5
-px-10
 px-2
 px-2.5
 px-3
@@ -2080,7 +2082,6 @@ px-4
 py-0.5
 py-1
 py-1.5
-py-10
 py-2
 py-2.5
 py-4
@@ -2283,10 +2284,8 @@ rotate(-90deg)
 rotate(180deg)
 round
 rounded
-rounded-b-md
 rounded-lg
 rounded-md
-rounded-t-md
 rouvre-la.
 rouvrir
 row

@@ -1,15 +1,15 @@
 // The "On this doc" panel (#toc-panel): the open doc's outline, its links and its passage notes, drawn
 // by the runtime from one state. Each part comes from its own source and may land late (the outline
 // with the render, the links from the backlinks index, the notes from the server); the panel shows
-// once one of them has something, on a doc the reader did not hide it for, never beside the editor.
-// On a phone it waits behind its handle (#toc-show). Its owners hand in their data with what a click
-// does, so this module imports none of them.
+// once one of them has something, on a doc the reader did not hide it for, beside the editor too
+// (which hands in the outline of its text). On a phone it waits behind its handle (#toc-show). Its
+// owners hand in their data with what a click does, so this module imports none of them.
 
 import { createApp, h, raw } from '../runtime/atlas-dom';
 import { t } from '../core/i18n';
 import { relativeDate } from '../core/utils';
 import { byId } from '../core/dom-refs';
-import { currentFile, editMode } from '../core/state';
+import { currentFile } from '../core/state';
 import { layoutChrome } from '../home/layout-chrome';
 
 export type DocLinks = { incoming: FileNode[]; outgoing: FileNode[]; related: FileNode[]; open(file: FileNode): void };
@@ -35,6 +35,7 @@ class DocPanel {
   private readonly handle = byId('toc-show');
   private readonly app = createApp(byId('toc-body'), () => this.view());
   private outline: OutlineItem[] = [];
+  private jump = DocPanel.toHeading;
   private links: DocLinks | null = null;
   private notes: DocNotes | null = null;
   private hiddenFor = readHidden();
@@ -49,6 +50,7 @@ class DocPanel {
   // A new doc: its outline now, its links and notes when they come.
   showDoc(outline: OutlineItem[]): void {
     this.outline = outline;
+    this.jump = DocPanel.toHeading;
     this.links = null;
     this.notes = null;
     this.openOnPhone = false;
@@ -58,6 +60,13 @@ class DocPanel {
   // A page that is not a doc read here (the home, the settings, a framed file): nothing to show.
   clear(): void {
     this.showDoc([]);
+  }
+
+  // The editor's outline, from its text as it changes: an entry takes the editor to its line.
+  setOutline(outline: OutlineItem[], jump: (item: OutlineItem) => void): void {
+    this.outline = outline;
+    this.jump = jump;
+    this.update();
   }
 
   setLinks(links: DocLinks | null): void {
@@ -72,7 +81,7 @@ class DocPanel {
 
   // Shown, hidden or behind its handle, from what it holds and what the reader chose.
   apply(): void {
-    const has = !!currentFile && !editMode && (this.outline.length >= 2 || !!this.links || !!this.notes);
+    const has = !!currentFile && (this.outline.length >= 2 || !!this.links || !!this.notes);
     const hidden = layoutChrome.isMobile() ? !this.openOnPhone : !!currentFile && this.hiddenFor[currentFile.path] === true;
     const shown = has && !hidden;
 
@@ -99,6 +108,10 @@ class DocPanel {
     this.apply();
   }
 
+  private static toHeading(item: OutlineItem): void {
+    document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   private view() {
     return [this.outlineView(), this.linksView(), this.notesView()];
   }
@@ -120,7 +133,7 @@ class DocPanel {
               (item.level === 3 ? 'pl-5 text-[11px] text-ink-400' : 'font-medium'),
             onClick: (e: Event) => {
               e.preventDefault();
-              document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              this.jump(item);
             },
           },
           item.text,

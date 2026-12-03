@@ -22,7 +22,7 @@ import { historyPanel } from './history-panel';
 import { contentTree, loadContent, rememberContent } from './content-tree';
 import { docLabel } from '../core/tree';
 import { frameRenderer } from './frames';
-import { stripFrontmatter, docTags } from './tags';
+import { frontmatterLines, stripFrontmatter, docTags } from './tags';
 import { markdown } from './markdown';
 import { attachCopyButtons, highlightFirstMatch } from './content-decorators';
 import { taskCheckboxes } from './task-checkboxes';
@@ -67,12 +67,14 @@ export function syncDocActions(file: FileNode | null): void {
 
   byId('btn-share').classList.toggle('hidden', remote);
   byId('btn-access').classList.toggle('hidden', remote || IS_OFFLINE_BUILD);
-  byId('btn-more-wrap').classList.toggle('hidden', remote);
+  // Editing, the header is the edit bar: the menu and the pin step aside for Cancel / Save.
+  byId('btn-more-wrap').classList.toggle('hidden', remote || editing);
   byId('btn-node-appropriate').classList.toggle('hidden', !remote || IS_OFFLINE_BUILD);
   byId('btn-node-remove').classList.toggle('hidden', !remote || IS_OFFLINE_BUILD);
   byId('btn-history').classList.toggle('hidden', !historyPanel.available(file));
   byId('btn-download-ext').textContent = file.ext || '';
   pins.updateButton(file);
+  if (editing) byId('btn-pin').classList.add('hidden');
 }
 
 // A page that is not a doc (the home, the settings, a tag): its name in the breadcrumb, no doc
@@ -197,7 +199,7 @@ export class DocRenderer {
     if (currentView() !== view) return;
     const body = stripFrontmatter(content);
 
-    const { html, outline } = markdown.renderDoc(body, file.path);
+    const { html, outline } = markdown.renderDoc(body, file.path, frontmatterLines(content));
 
     contentEl.innerHTML = docTags.renderDocTags(file) + html;
     docPanel.showDoc(outline);

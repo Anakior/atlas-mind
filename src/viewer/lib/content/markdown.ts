@@ -16,6 +16,8 @@ export class Markdown {
   private live = false;
   // The outline renderDoc collects; null for any other render, whose headings get no id.
   private outline: OutlineItem[] | null = null;
+  // The line of the doc the block being rendered starts on, for the outline.
+  private line = 0;
 
   constructor() {
     const self = this;
@@ -70,7 +72,7 @@ export class Markdown {
     let slug = base;
 
     for (let n = 2; this.outline!.some((item) => item.id === DOC_ID_PREFIX + slug); n++) slug = base + '-' + n;
-    this.outline!.push({ level: depth, text, id: DOC_ID_PREFIX + slug });
+    this.outline!.push({ level: depth, text, id: DOC_ID_PREFIX + slug, line: this.line });
 
     return '<h' + depth + ' id="' + slug + '">' + html + '</h' + depth + '>\n';
   }
@@ -79,6 +81,23 @@ export class Markdown {
   // The output goes through the sanitizer (DOMPurify, vendored, inlined in the offline build); if it
   // is missing that is a build bug, so show an error and NEVER render unsanitised HTML.
   render(md: string, docPath: string | null = null, live = false): string {
+    return this.sanitized(docPath, live, () => marked.parse(md || ''));
+  }
+
+  // The doc as it reads, with the outline of its h2/h3, taken from the Markdown itself rather than
+  // from the page. A heading written as raw HTML is not in it. Each top-level block carries data-line,
+  // the line of the doc it starts on (firstLine: the lines above md, a frontmatter), so the editor
+  // opens at the passage being read and reading comes back to the one edited.
+  renderDoc(md: string, docPath: string, firstLine = 0): { html: string; outline: OutlineItem[] } {
+    return this.collecting(() => this.sanitized(docPath, false, () => this.blocks(md, firstLine, (token) => marked.parser([token]))));
+  }
+
+  // The outline alone, for the editor's panel: only the headings are rendered.
+  outlineOf(md: string, firstLine = 0): OutlineItem[] {
+    return this.collecting(() => this.blocks(md, firstLine, (token) => (token.type === 'heading' ? marked.parser([token]) : ''))).outline;
+  }
+
+  private sanitized(docPath: string | null, live: boolean, parse: () => string): string {
     if (typeof DOMPurify === 'undefined') {
       console.error('DOMPurify absent : asset /vendor/purify.min.js manquant (bug de build).');
 
@@ -88,25 +107,53 @@ export class Markdown {
     this.docPath = docPath;
     this.live = live;
     try {
-      return sanitizeHtml(marked.parse(md || ''));
+      return sanitizeHtml(parse());
     } finally {
       this.docPath = null;
       this.live = false;
     }
   }
 
-  // The doc as it reads, with the outline of its h2/h3, taken from the Markdown itself rather than
-  // from the page (the editor will show it over a text that is not rendered). A heading written as
-  // raw HTML is not in it.
-  renderDoc(md: string, docPath: string): { html: string; outline: OutlineItem[] } {
+  private collecting(render: () => string): { html: string; outline: OutlineItem[] } {
     const outline: OutlineItem[] = [];
 
     this.outline = outline;
     try {
-      return { html: this.render(md, docPath), outline };
+      return { html: render(), outline };
     } finally {
       this.outline = null;
     }
+  }
+
+  // Each top-level block of md through `render`, its first tag given the line of the doc it starts on.
+  // Lexed here rather than by marked.parse, so its walkTokens hooks are run here too.
+  private blocks(md: string, firstLine: number, render: (token: { type: string; raw: string }) => string): string {
+    const text = md.replace(/\r\n?/g, '\n'); // as marked reads it
+    const tokens: { type: string; raw: string }[] = marked.lexer(text);
+    const newlines = (from: number, to: number) => text.slice(from, to).split('\n').length - 1;
+    let pos = 0;
+    let line = firstLine;
+
+    marked.walkTokens(tokens, marked.defaults.walkTokens);
+
+    return tokens.map((token) => {
+      // A block the lexer folded into another (a link definition) is not found: the line stays.
+      const at = text.indexOf(token.raw, pos);
+
+      if (at >= 0) {
+        line += newlines(pos, at);
+        pos = at;
+      }
+      this.line = line;
+      const html = render(token);
+
+      if (at >= 0) {
+        line += newlines(at, at + token.raw.length);
+        pos = at + token.raw.length;
+      }
+
+      return html.replace(/^<([a-z][a-z0-9]*)/i, '<$1 data-line="' + this.line + '"');
+    }).join('');
   }
 
   // A link written in the doc at docPath, made absolute as the render makes it: a [[wikilink]] to its

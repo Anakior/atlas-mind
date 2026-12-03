@@ -241,9 +241,9 @@ class TestVendoringSources(unittest.TestCase):
         self.assertNotIn("DOMPurify.sanitize(raw) : raw", text)
         self.assertNotIn(
             "(typeof DOMPurify !== 'undefined') ? DOMPurify.sanitize", text)
-        # renderMd always sanitizes (through the one sanitizer config), and blocks
-        # rendering if the lib is missing.
-        self.assertIn("return sanitizeHtml(marked.parse(md || ''));", text)
+        # Every render goes through Markdown.sanitized (the one sanitizer config),
+        # which blocks rendering if the lib is missing.
+        self.assertIn("return sanitizeHtml(parse());", text)
         self.assertIn("return DOMPurify.sanitize(html,", text)
         self.assertIn("rendu bloqué", text)
 
