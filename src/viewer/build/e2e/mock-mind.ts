@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 // A mind of mocked docs for the goldens that set the one they need (page.route), and the source
-// editor driven as a person would: its text typed in, read back from its lines.
+// editor driven as a person would: its text typed in, read back from its view.
 
 export function file(path: string, mtime = 1781890000) {
   return { name: path.split('/').pop(), type: 'file', path, ext: '.' + path.split('.').pop(), mtime, words: 10, tags: [] };
@@ -50,6 +50,8 @@ export async function typeSource(page: Page, text: string) {
   }
 }
 
+// The doc as the editor holds it (the lines on screen are the live preview), read where CodeMirror's
+// own EditorView.findFromDOM finds its view: an internal path, fine for a test.
 export async function sourceText(page: Page): Promise<string> {
-  return (await page.locator('#md-editor .cm-line').allTextContents()).join('\n');
+  return page.locator('#md-editor .cm-content').evaluate((el) => (el as any).cmTile.root.view.state.doc.toString());
 }

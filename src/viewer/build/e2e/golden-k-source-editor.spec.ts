@@ -7,6 +7,8 @@ import { mind, open, sourceText } from './mock-mind';
 //   - `[[` offers the docs, and the one picked is closed; nothing is offered after `|` (an alias);
 //   - Ctrl+F opens the editor's own search, in the page's language;
 //   - saving with nothing changed sends nothing: the file stays as it was, to the byte.
+//   - the live preview: the doc reads as it will, the edited line shows its marks, a box ticks with
+//     one character, a link opens in a new tab on Ctrl+click and is edited on a plain click.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -91,4 +93,54 @@ test('K4 — saving with nothing changed writes nothing', async ({ page }) => {
 
   await expect(page.locator('#md-editor')).toHaveCount(0);
   expect(puts).toEqual([]);
+});
+
+const line = (page: Page, n: number) => page.locator('#md-editor .cm-line').nth(n);
+
+test('K5 — the doc reads as it will, and the line being edited shows its marks', async ({ page }) => {
+  await edit(page, { 'docs/k.md': '# Title\n\nSome **bold** and [[notes/autre|other]].\n\nend', 'notes/autre.md': '# Autre\n' });
+  const size = (n: number) => line(page, n).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+  await expect(line(page, 0)).toHaveText('Title');
+  await expect(line(page, 0)).toHaveClass(/cm-h1/);
+  expect(await size(0)).toBeGreaterThan((await size(2)) * 1.3);
+  await expect(line(page, 2)).toHaveText('Some bold and other.');
+  await expect(line(page, 2).locator('.cm-wikilink')).toHaveText('other');
+
+  await line(page, 2).click();
+  await expect(line(page, 2)).toHaveText('Some **bold** and [[notes/autre|other]].');
+  await expect(line(page, 0)).toHaveText('Title');
+});
+
+test('K6 — a box ticks with a click, and the save writes that one character', async ({ page }) => {
+  const sent: { content: string }[] = [];
+
+  await page.route('**/api/file', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    sent.push(route.request().postDataJSON());
+
+    return route.fulfill({ json: { ok: true, mtime: 1781890100 } });
+  });
+  await edit(page, { 'docs/k.md': '# K\n\n- [ ] task\n\nend' });
+
+  await page.locator('#md-editor input.cm-task').click();
+  await expect.poll(() => sourceText(page)).toBe('# K\n\n- [x] task\n\nend');
+  await expect(page.locator('#md-editor input.cm-task')).toBeChecked();
+  await page.locator('#btn-save').click();
+
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  expect(sent.map((b) => b.content)).toEqual(['# K\n\n- [x] task\n\nend']);
+});
+
+test('K7 — Ctrl+click opens a link in a new tab and the edit stays; a plain click edits it', async ({ page, context }) => {
+  await edit(page, { 'docs/k.md': '# K\n\nsee [[notes/autre|other]]\n\nend', 'notes/autre.md': '# Autre\n' });
+  const pill = page.locator('#md-editor .cm-wikilink');
+  const [tab] = await Promise.all([context.waitForEvent('page'), pill.click({ modifiers: ['ControlOrMeta'] })]);
+
+  await tab.waitForLoadState('domcontentloaded');
+  expect(decodeURIComponent(new URL(tab.url()).hash)).toBe('#notes/autre.md');
+  await expect(page.locator('#md-editor')).toHaveCount(1);
+
+  await pill.click();
+  await expect(line(page, 2)).toHaveText('see [[notes/autre|other]]');
 });

@@ -14,6 +14,11 @@ highlights, not every commit — and versioning tracks the PyPI package.
   reliably, Ctrl+F finds and replaces, Enter carries a list or a quote on to the next line, and
   `[[` offers your docs as you type. The side-by-side preview stays. It loads on your first edit
   only, so reading costs nothing more.
+- **The editor reads like the doc.** Away from the line you are writing, the Markdown marks step
+  aside: headings at their size, bold and italics without their stars, links as they read, tasks
+  as boxes you tick with a click, all in the reading page's type. The line you are on shows
+  everything, to edit it. Ctrl+click (Cmd+click on a Mac) opens a link in a new tab, and the edit
+  stays open.
 - Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
   included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
   keeps it when saved, and that mark no longer counts as a change made meanwhile.

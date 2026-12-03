@@ -12,6 +12,7 @@ import { search, searchKeymap } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import type { MarkdownConfig, MarkdownParser } from '@lezer/markdown';
 import { tags } from '@lezer/highlight';
+import { livePreview } from './live-preview';
 
 // A YAML block opening the doc, between `---` lines: one quiet span, not a horizontal rule
 // followed by a heading.
@@ -39,8 +40,31 @@ const frontmatter: MarkdownConfig = {
   }],
 };
 
+// [[target]] or [[target|label]], as the viewer reads it (content/markdown.ts): one link, so the live
+// preview can show it as one.
+const wikilink: MarkdownConfig = {
+  defineNodes: [{ name: 'WikiLink', style: tags.link }, { name: 'WikiLinkMark', style: tags.processingInstruction }],
+  parseInline: [{
+    name: 'WikiLink',
+    before: 'Link',
+    parse(cx, next, pos) {
+      if (next !== 91 /* [ */ || cx.char(pos + 1) !== 91) return -1;
+      const m = /^\[\[([^[\]\n]+?)\]\]/.exec(cx.slice(pos, cx.end));
+
+      if (!m) return -1;
+      const end = pos + m[0].length;
+      const bar = m[1].indexOf('|');
+      const marks = [cx.elt('WikiLinkMark', pos, pos + 2), cx.elt('WikiLinkMark', end - 2, end)];
+
+      if (bar >= 0) marks.splice(1, 0, cx.elt('WikiLinkMark', pos + 2 + bar, pos + 3 + bar));
+
+      return cx.addElement(cx.elt('WikiLink', pos, end, marks));
+    },
+  }],
+};
+
 // Same language data as markdownLanguage, so its list continuation still knows it is Markdown.
-const parser = (markdownLanguage.parser as MarkdownParser).configure(frontmatter);
+const parser = (markdownLanguage.parser as MarkdownParser).configure([frontmatter, wikilink]);
 const language = new Language(markdownLanguage.data, parser, [], 'markdown');
 
 // Classes, not colours: the stylesheet (04-editor.css) dresses them from the theme's tokens.
@@ -96,6 +120,7 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
         drawSelection(),
         language,
         syntaxHighlighting(highlight),
+        livePreview(options.openLink),
         indentUnit.of('  '),
         EditorState.tabSize.of(2),
         EditorView.lineWrapping,

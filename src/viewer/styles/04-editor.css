@@ -30,20 +30,35 @@
   #md-editor { display: flex; min-height: 0; }
   #md-editor .cm-editor { flex: 1; min-width: 0; height: 100%; background: transparent; color: rgb(var(--ink-100)); }
   #md-editor .cm-editor.cm-focused { outline: none; }
-  #md-editor .cm-scroller { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.65; }
+  /* The live preview (lib/editor/codemirror/live-preview.ts) reads in the reading page's type. */
+  #md-editor .cm-scroller { font-family: 'Lora', Georgia, serif; font-size: 1.0625rem; line-height: 1.7; }
   #md-editor .cm-content { padding: 20px 0; caret-color: rgb(var(--accent)); }
   #md-editor .cm-line { padding: 0 20px; }
   #md-editor .cm-cursor { border-left: 2px solid rgb(var(--accent)); }
   #md-editor .cm-selectionBackground { background: rgb(var(--accent) / .3); }
   #md-editor .md-h { font-weight: 700; }
-  #md-editor .md-strong { font-weight: 700; }
+  #md-editor .md-strong { color: rgb(var(--ink-100)); font-weight: 600; }
   #md-editor .md-em, #md-editor .md-quote { font-style: italic; }
   #md-editor .md-strike { text-decoration: line-through; }
-  #md-editor .md-link { color: rgb(var(--accent)); }
-  #md-editor .md-code { color: rgb(var(--teal)); }
+  #md-editor .md-link { color: #36c5f0; }
+  #md-editor .md-code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .86em; color: rgb(var(--teal)); }
   #md-editor .md-quote { color: rgb(var(--ink-300)); }
   #md-editor .md-mark { color: rgb(var(--ink-400)); }
   #md-editor .md-atom { color: rgb(var(--accent)); }
+  #md-editor .cm-line:is(.cm-h1, .cm-h2, .cm-h3, .cm-h4, .cm-h5, .cm-h6) { font-family: 'Manrope', system-ui, sans-serif; font-weight: 700; letter-spacing: -0.015em; line-height: 1.35; }
+  #md-editor .cm-line.cm-h1 { font-size: 2em; padding-top: .3em; color: rgb(var(--ink-100)); }
+  #md-editor .cm-line.cm-h2 { font-size: 1.5em; padding-top: .5em; color: #4fb3e0; }
+  #md-editor .cm-line.cm-h3 { font-size: 1.25em; padding-top: .4em; color: #87cdee; }
+  #md-editor .cm-line.cm-h4 { font-size: 1.1em; color: #b6dcef; }
+  #md-editor .cm-line.cm-quote { border-left: 3px solid rgb(var(--accent)); background: rgb(var(--accent) / .06); padding-left: 17px; }
+  #md-editor .cm-line:is(.cm-codeblock, .cm-frontmatter, .cm-table) { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; }
+  #md-editor .cm-line.cm-codeblock { background: rgb(var(--ink-100) / .04); }
+  #md-editor .cm-line.cm-frontmatter { color: rgb(var(--ink-400)); }
+  #md-editor .cm-line.cm-hr { background: linear-gradient(rgb(var(--line) / .16), rgb(var(--line) / .16)) center / calc(100% - 40px) 1px no-repeat; }
+  #md-editor .cm-link { cursor: text; }
+  #md-editor .cm-wikilink { color: #36c5f0; font-weight: 500; background: rgba(54,197,240,0.12); border: 1px solid rgba(54,197,240,0.3); border-radius: 0.3rem; padding: 0.03em 0.4em; }
+  #md-editor .cm-bullet { color: rgb(var(--ink-400)); }
+  #md-editor .cm-task { width: .95em; height: .95em; margin: 0 .3em 0 0; vertical-align: -0.1em; accent-color: rgb(var(--accent)); cursor: pointer; }
   #md-editor .cm-panels { background: rgb(var(--navy-800)); color: rgb(var(--ink-200)); }
   #md-editor .cm-panels-top { border-bottom: 1px solid rgb(var(--line) / .1); }
   #md-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 32px 8px 12px; font-family: 'Manrope', system-ui, sans-serif; font-size: 12px; }

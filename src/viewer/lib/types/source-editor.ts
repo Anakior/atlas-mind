@@ -1,6 +1,7 @@
 // The source editor the doc editor drives: CodeMirror 6, built apart into vendor/codemirror.min.js
 // (lib/editor/codemirror/) and loaded on the first edit. It knows nothing of the viewer: the Editor
-// hands it the text, the [[wikilink]] candidates, the toolbar's shortcuts and the UI strings.
+// hands it the text, the [[wikilink]] candidates, the toolbar's shortcuts, the UI strings, and opens
+// the links it is asked to.
 interface SourceEditor {
   text(): string;
   setText(text: string): void;
@@ -23,4 +24,6 @@ interface SourceEditorOptions {
   keys: Record<string, () => void>;
   // CodeMirror's own UI strings (the search panel…), translated.
   phrases: Record<string, string>;
+  // A link of the live preview Ctrl+clicked: a [[wikilink]]'s target, or a link's URL as written.
+  openLink(target: string, wikilink: boolean): void;
 }

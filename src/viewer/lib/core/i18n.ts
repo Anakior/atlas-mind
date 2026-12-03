@@ -1888,6 +1888,8 @@ export const CM_PHRASES: Record<'fr' | 'en', Record<string, string>> = {
     Completions: 'Suggestions',
     'Selection deleted': 'Sélection supprimée',
     'Control character': 'Caractère de contrôle',
+    'Ctrl+click to open': 'Ctrl+clic pour ouvrir',
+    'Cmd+click to open': 'Cmd+clic pour ouvrir',
   },
   en: {},
 };

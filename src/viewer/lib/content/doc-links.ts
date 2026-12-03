@@ -1,9 +1,14 @@
 // The links of a rendered doc stay in Atlas: a [[wikilink]], a Markdown link to another doc
 // ([x](other.md), made absolute by markdown.ts) and an anchor to one of the doc's own headings. A
-// ctrl/cmd/shift-click or a link with a target keeps the browser's behaviour; links in the editor's
-// live preview do nothing, so a click there never leaves the edit.
+// ctrl/cmd/shift-click or a link with a target keeps the browser's behaviour. In the editor, links
+// never leave the edit: the side preview's do nothing, and the source's open in a new tab on a
+// Ctrl+click (openInNewTab).
 
-import { BASE } from '../core/data-csrf';
+import { BASE, url } from '../core/data-csrf';
+import { t } from '../core/i18n';
+import { docHash } from '../core/route';
+import { toast } from '../ui/toast';
+import { markdown } from './markdown';
 import { contentEl } from '../core/dom-refs';
 import { fileMap } from '../core/tree';
 import { currentFile } from '../core/state';
@@ -32,6 +37,20 @@ function docAt(target: URL): FileNode | null {
   } catch (_) {
     return null;
   }
+}
+
+// Where the reader's click on that link would go, in a new tab: a doc of the mind opens on its page.
+export function openInNewTab(target: string, wikilink: boolean, docPath: string): void {
+  const href = markdown.linkUrl(target, wikilink, docPath);
+
+  if (!href) {
+    toast(t('brokenLink', target));
+
+    return;
+  }
+  const f = docAt(new URL(href, location.href));
+
+  window.open(f ? url('/') + docHash(f.path) : href, '_blank', 'noopener');
 }
 
 contentEl.addEventListener('click', (e) => {

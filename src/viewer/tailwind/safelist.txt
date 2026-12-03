@@ -500,6 +500,16 @@ cloud
 cloud-authed
 cluster
 clusters
+cm-bullet
+cm-codeblock
+cm-frontmatter
+cm-h
+cm-hr
+cm-link
+cm-quote
+cm-table
+cm-task
+cm-wikilink
 coche
 cocher
 code
@@ -1295,6 +1305,7 @@ inline
 inline-flex
 input
 input,
+input.toggle
 input:not([disabled]),
 inscrire
 inside
@@ -1801,6 +1812,7 @@ notesBadge
 notesCopied
 notesTitle
 nothing
+nothing,
 nouveau
 nouveau,
 nouveaux
@@ -1852,6 +1864,7 @@ opacity:.65
 open
 open.
 openFullscreen
+openLink
 openPublish()
 opened
 opening
@@ -2657,6 +2670,7 @@ taking
 tape
 tard.
 target
+target,
 targeting
 task
 tasks

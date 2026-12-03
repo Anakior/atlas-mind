@@ -21,12 +21,13 @@ function sourceEditor() {
   window.Range.prototype.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 });
   window.eval(BUNDLE);
 
-  return (doc) => {
+  return (doc, options = {}) => {
     const host = window.document.createElement('div');
 
     window.document.body.appendChild(host);
+    const editor = window.AtlasCodeMirror.create(host, { doc, label: '', onChange() {}, wikilinks: () => [], keys: {}, phrases: {}, openLink() {}, ...options });
 
-    return window.AtlasCodeMirror.create(host, { doc, label: '', onChange() {}, wikilinks: () => [], keys: {}, phrases: {} });
+    return Object.assign(editor, { host });
   };
 }
 
@@ -78,4 +79,51 @@ test('round trip: every .md of ATLAS_ROUNDTRIP', { skip: !process.env.ATLAS_ROUN
 
   console.log(`  ${files.length} docs read, ${differ.length} differ`);
   assert.deepEqual(differ, []);
+});
+
+// The live preview: the cursor starts on the first line, which shows as written; the others read as
+// the doc does, and the text underneath never changes.
+const lines = (ed) => [...ed.host.querySelectorAll('.cm-line')].map((l) => l.textContent);
+const press = (el, init = {}) => el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('mousedown', { bubbles: true, cancelable: true, ...init }));
+const PREVIEWED = '## Title\n\nSome **bold**, *it*, `code`, [[notes/a|alias]] and [site](https://x.y).\n\n- item\n- [ ] task\n\n> quote\n\n---\n';
+
+test('live preview: off the cursor line, the marks step aside', () => {
+  const ed = create('\n' + PREVIEWED);
+
+  assert.deepEqual(lines(ed), ['', 'Title', '', 'Some bold, it, code, alias and site.', '', '• item', ' task', '', 'quote', '', '', '']);
+  assert.ok(ed.host.querySelector('.cm-line.cm-h2'));
+  assert.ok(ed.host.querySelector('.cm-line.cm-quote'));
+  assert.ok(ed.host.querySelector('.cm-line.cm-hr'));
+  assert.equal(ed.text(), '\n' + PREVIEWED);
+  ed.destroy();
+});
+
+test("live preview: the cursor's line shows as written", () => {
+  const ed = create(PREVIEWED);
+
+  assert.equal(lines(ed)[0], '## Title');
+  ed.destroy();
+});
+
+test('live preview: a box clicked flips its one character, and stays a box', () => {
+  const ed = create('\n- [ ] task\n- [X] done\n');
+
+  press(ed.host.querySelector('input.cm-task'));
+  assert.equal(ed.text(), '\n- [x] task\n- [X] done\n');
+  press(ed.host.querySelectorAll('input.cm-task')[1]);
+  assert.equal(ed.text(), '\n- [x] task\n- [ ] done\n');
+  assert.equal(ed.host.querySelectorAll('input.cm-task').length, 2);
+  ed.destroy();
+});
+
+test('live preview: Ctrl+click opens a link, a plain click does not', () => {
+  const opened = [];
+  const ed = create('\n' + PREVIEWED, { openLink: (target, wikilink) => opened.push([target, wikilink]) });
+
+  press(ed.host.querySelector('.cm-wikilink'));
+  assert.deepEqual(opened, []);
+  press(ed.host.querySelector('.cm-wikilink'), { ctrlKey: true });
+  press(ed.host.querySelector('.cm-link'), { metaKey: true });
+  assert.deepEqual(opened, [['notes/a', true], ['https://x.y', false]]);
+  ed.destroy();
 });

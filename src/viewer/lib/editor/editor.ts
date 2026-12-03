@@ -20,6 +20,7 @@ import { loadContent, putDoc, rememberContent } from '../content/content-tree';
 import { Dialogs } from '../modals/dialogs';
 import { markdown } from '../content/markdown';
 import { canEdit, docRenderer, syncDocActions } from '../content/doc-renderer';
+import { openInNewTab } from '../content/doc-links';
 import { sse } from '../core/sse-coord';
 import { docPanel } from '../content/doc-panel';
 import { toast } from '../ui/toast';
@@ -311,6 +312,7 @@ export class Editor {
         'Mod-l': () => this.mdHandleAction('link'),
       },
       phrases: CM_PHRASES[LANG],
+      openLink: (target, wikilink) => openInNewTab(target, wikilink, path),
     });
 
     setSourceEditor(ed);

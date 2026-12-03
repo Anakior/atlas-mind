@@ -3,7 +3,7 @@
 // extension and the render behaviour. The task-checkbox source toggle lives in task-markers.ts.
 
 import { escapeHtml, slugify } from '../core/utils';
-import { BASE } from '../core/data-csrf';
+import { BASE, docUrl } from '../core/data-csrf';
 import { t } from '../core/i18n';
 import { wlMaps, WL_TARGET_EXTS } from './content-tree';
 import { DOC_ID_PREFIX, REMOTE_URL, sanitizeHtml } from './sanitize';
@@ -109,11 +109,25 @@ export class Markdown {
     }
   }
 
+  // A link written in the doc at docPath, made absolute as the render makes it: a [[wikilink]] to its
+  // doc's file, a relative link beside the doc. Null for a missing doc, an anchor, or a scheme other
+  // than web and mail.
+  linkUrl(target: string, wikilink: boolean, docPath: string): string | null {
+    if (wikilink) {
+      const path = this.resolveWikilink(target);
+
+      return path ? docUrl(path) : null;
+    }
+    if (target.startsWith('#') || (/^[a-z][a-z0-9+.-]*:/i.test(target) && !/^(https?|mailto):/i.test(target))) return null;
+
+    return this.besideDoc(target, docPath);
+  }
+
   // "photo.png" in "projets/note.md" → "/projets/photo.png". A URL, an absolute path or an anchor
   // stays as written.
-  private besideDoc(href: string): string {
-    if (this.docPath === null || /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return href;
-    const dir = this.docPath.split('/').slice(0, -1).map(encodeURIComponent).join('/');
+  private besideDoc(href: string, docPath = this.docPath): string {
+    if (docPath === null || /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return href;
+    const dir = docPath.split('/').slice(0, -1).map(encodeURIComponent).join('/');
     const url = new URL(href, location.origin + BASE + '/' + (dir ? dir + '/' : ''));
 
     return url.pathname + url.search + url.hash;
