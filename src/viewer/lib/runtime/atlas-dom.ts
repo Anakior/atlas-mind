@@ -24,7 +24,7 @@ export function h(tag: string, props?: Record<string, any> | null, ...children: 
   return { tag, key: p.key, props: p, children: normalize(children) };
 }
 
-// Opaque node for an imperative island (inbox app, editor textarea, graph canvas, popup
+// Opaque node for an imperative island (inbox app, source editor, graph canvas, popup
 // host): its props are applied, but its DOM children are never reconciled or removed. The
 // island owns its content and tears it down via its ref.
 (h as any).host = function host(tag: string, props?: Record<string, any> | null): VNode {

@@ -18,6 +18,7 @@ accompanying OFL text).
 | `pako.min.js` | pako | 2.1.0 | MIT AND Zlib | https://github.com/nodeca/pako |
 | `mammoth.min.js` | mammoth.js (DOCX → HTML) | 1.8.0 | BSD-2-Clause | https://github.com/mwilliamson/mammoth.js |
 | `tailwind.css` | Tailwind CSS (compiled output) + @tailwindcss/typography | 3.4.19 / 0.5.20 | MIT | https://github.com/tailwindlabs/tailwindcss |
+| `codemirror.min.js` | CodeMirror 6 + Lezer (the doc editor, see below) | 6.x | MIT | https://github.com/codemirror |
 
 MiniSearch (full MIT text — jsDelivr does not preserve the banner):
 
@@ -67,6 +68,33 @@ mammoth.js (full BSD-2-Clause text — the minified bundle carries no banner):
 > CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 > ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 > POSSIBILITY OF SUCH DAMAGE.
+
+CodeMirror 6 (`codemirror.min.js`, built from `viewer/lib/editor/codemirror/` by
+`viewer/build/build.mjs`; esbuild drops the banners). It bundles @codemirror/state 6.7.6,
+view 6.44.2, commands 6.11.2, language 6.13.1, lang-markdown 6.5.3, search 6.7.3,
+autocomplete 6.20.4, @lezer/common 1.5.7, highlight 1.2.5, markdown 1.8.3, lr 1.4.13,
+style-mod 4.1.5, w3c-keyname 2.2.8, crelt 1.0.7 and @marijn/find-cluster-break 1.0.4, all
+MIT (https://github.com/codemirror, https://github.com/lezer-parser):
+
+> Copyright (C) 2018-2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+> THE SOFTWARE.
 
 ## Fonts (`fonts/*.woff2`)
 

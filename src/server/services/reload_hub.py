@@ -2,42 +2,56 @@
 harmless in cloud).
 
 ReloadHub holds the open Server-Sent-Events clients; broadcast() pushes
-'data: reload' to each and drops the dead connections. watch_loop() (started as a
-daemon thread by run()) polls dist/index.html's hash every second and broadcasts
-when it changes. Built once by AppContext; the /api/events handler register()s /
-unregister()s the live Handler.
+'data: reload' to each and drops the dead connections, announce() tells the clients
+allowed to read a doc that it was just written (an `event: doc`). watch_loop()
+(started as a daemon thread by run()) polls dist/index.html's hash every second and
+broadcasts when it changes. Built once by AppContext; the /api/events handler
+register()s / unregister()s the live Handler.
 """
 import hashlib
+import json
 import threading
 import time
 
 
 class ReloadHub:
     def __init__(self):
-        self._clients = []
+        self._clients = {}  # client -> can_see(path), None when it may read every doc
         self._lock = threading.Lock()
 
-    def register(self, client) -> None:
+    def register(self, client, can_see=None) -> None:
         with self._lock:
-            self._clients.append(client)
+            self._clients[client] = can_see
 
     def unregister(self, client) -> None:
         with self._lock:
-            if client in self._clients:
-                self._clients.remove(client)
+            self._clients.pop(client, None)
 
-    def broadcast(self) -> None:
-        """Push a reload event to every open client; drop the ones that died."""
+    def _send(self, data: bytes, path=None) -> None:
+        """Push `data` to every open client (only those that may read `path`, when given);
+        drop the ones that died."""
         with self._lock:
             dead = []
-            for client in self._clients:
+            for client, can_see in self._clients.items():
+                if path is not None and can_see is not None and not _hears(can_see, path):
+                    continue
                 try:
-                    client.wfile.write(b"data: reload\n\n")
+                    client.wfile.write(data)
                     client.wfile.flush()
                 except (BrokenPipeError, ConnectionResetError, OSError):
                     dead.append(client)
             for d in dead:
-                self._clients.remove(d)
+                del self._clients[d]
+
+    def broadcast(self) -> None:
+        """Push a reload event to every open client."""
+        self._send(b"data: reload\n\n")
+
+    def announce(self, path: str, ai=None) -> None:
+        """Tell the clients that may read `path` (content-relative) that it was just
+        written, and by which AI family (None: a person). An open editor says so."""
+        payload = json.dumps({"path": path, "ai": ai})
+        self._send(f"event: doc\ndata: {payload}\n\n".encode("utf-8"), path)
 
     @staticmethod
     def _index_hash(index_file):
@@ -103,3 +117,10 @@ class ReloadHub:
                     print("[dev-watch] sources changed -> rebuilt viewer", flush=True)
             except Exception as e:  # a transient build failure must not stop the loop
                 print(f"[dev-watch] rebuild failed: {e}", flush=True)
+
+
+def _hears(can_see, path) -> bool:
+    try:
+        return bool(can_see(path))
+    except Exception:  # a store hiccup: say nothing rather than too much
+        return False

@@ -6,10 +6,10 @@
 // home, a tag) takes the page's place.
 
 import { t } from '../../core/i18n';
-import { contentEl, breadcrumbPath, breadcrumbDate, breadcrumbActions, tocPanel } from '../../core/dom-refs';
+import { contentEl } from '../../core/dom-refs';
 import { setCurrentFile } from '../../core/state';
 import { pushRoute } from '../../core/route';
-import { tocShow } from '../../home/layout-chrome';
+import { showPageChrome } from '../../content/doc-renderer';
 import { constellationSvg } from '../../ui/avatar';
 import { securityPane } from '../totp/security-pane';
 import { SettingsContext } from './settings-shared';
@@ -141,13 +141,7 @@ export class SettingsPage {
     this.page.classList.remove('hidden');
     this.settingsBtn.classList.add('is-on');
     document.querySelector('main')!.scrollTop = 0;
-    breadcrumbPath.textContent = '/';
-    breadcrumbDate.textContent = '';
-    breadcrumbActions.classList.add('hidden');
-    breadcrumbActions.classList.remove('flex');
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
-    tocShow.classList.add('hidden');
+    showPageChrome('/');
     this.tokens.hideResult();
     this.showWho();
     window.dispatchEvent(new Event('atlas:settings'));

@@ -213,7 +213,8 @@ def events(handler):
         handler.end_headers()
         handler.wfile.write(b": connected\n\n")
         handler.wfile.flush()
-        _s._CTX.reload_hub.register(handler)
+        ctx = handler._viewer_ctx()
+        _s._CTX.reload_hub.register(handler, None if ctx.superuser else (lambda rel: _s.can_read(rel, ctx)))
         while True:
             time.sleep(20)
             try:

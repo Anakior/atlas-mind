@@ -1,16 +1,15 @@
 import { fileMap, docLabel } from '../core/tree';
 import { escapeHtml, relativeDate } from '../core/utils';
-import { sharedSection, sharedList, contentEl, breadcrumbPath, breadcrumbDate, breadcrumbActions, tocPanel } from '../core/dom-refs';
+import { sharedSection, sharedList, contentEl } from '../core/dom-refs';
 import { IS_OFFLINE_BUILD, SITE_PREFIX, TAGLINE, docUrl } from '../core/data-csrf';
 import { t, LANG } from '../core/i18n';
 import { pushRoute, replaceRoute } from '../core/route';
 import { currentFile, setCurrentFile, mdCount } from '../core/state';
 import { todos, loadContent } from '../content/content-tree';
-import { docRenderer, isViewable } from '../content/doc-renderer';
+import { docRenderer, isViewable, showPageChrome } from '../content/doc-renderer';
 import { tagBrowsePage } from '../content/tag-browse';
 import { Dialogs } from '../modals/dialogs';
 import { newFileModal } from '../modals/new-file-modal';
-import { tocShow } from './layout-chrome';
 import { settingsPage } from '../admin/settings/settings-page';
 
 // Home dashboard + the viewer's router (popstate → routeFromHash). The home view stays imperative innerHTML, NOT the keyed
@@ -81,11 +80,7 @@ export class HomeView {
     document.getElementById('todo-widget')?.classList.remove('hidden');
     // Reset the doc header/breadcrumb (path + mtime + actions) — else it would keep revealing the
     // path's existence and a "modified X ago" (an existence oracle).
-    breadcrumbPath.textContent = '/';
-    breadcrumbDate.textContent = '';
-    breadcrumbActions.classList.add('hidden');
-    breadcrumbActions.classList.remove('flex');
-    tocPanel.classList.add('hidden');
+    showPageChrome('/');
     contentEl.innerHTML =
       '<div class="max-w-md mx-auto mt-24 text-center">' +
       '<div class="text-5xl mb-4 opacity-60">🔒</div>' +
@@ -292,13 +287,7 @@ export class HomeView {
     // refreshes them on SSE. Home only lays out the slots.
     if (window.mountActivity) window.mountActivity();
 
-    breadcrumbPath.textContent = '/';
-    breadcrumbDate.textContent = '';
-    breadcrumbActions.classList.add('hidden');
-    breadcrumbActions.classList.remove('flex');
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
-    tocShow.classList.add('hidden');
+    showPageChrome('/');
     window.dispatchEvent(new Event('atlas:home'));
   }
 }

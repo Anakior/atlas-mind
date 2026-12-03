@@ -4,20 +4,6 @@
 // go through setX() while readers import the live binding.
 import { IS_OFFLINE_BUILD } from './data-csrf';
 
-// The right panel shows up if it has a table of contents OR links OR notes.
-// renderBacklinksFor / renderNotesFor update these flags then call applyToc().
-export let tocHasLinks = false;
-
-export function setTocHasLinks(v: boolean): void {
-  tocHasLinks = v;
-}
-
-export let tocHasNotes = false;
-
-export function setTocHasNotes(v: boolean): void {
-  tocHasNotes = v;
-}
-
 export let currentFile: FileNode | null = null;
 // Bumped by each navigation: an async render started for an earlier page compares it and drops its
 // result. A live reload that hands in the fresher tree node of the SAME doc keeps it
@@ -43,10 +29,11 @@ export function setEditMode(v: boolean): void {
   editMode = v;
 }
 
-export let editTextarea: HTMLTextAreaElement | null = null;
+// The open edit session's source editor (CodeMirror), null outside one.
+export let sourceEditor: SourceEditor | null = null;
 
-export function setEditTextarea(v: HTMLTextAreaElement | null): void {
-  editTextarea = v;
+export function setSourceEditor(v: SourceEditor | null): void {
+  sourceEditor = v;
 }
 
 // File counters for the stats line, populated by index() in tree.ts.

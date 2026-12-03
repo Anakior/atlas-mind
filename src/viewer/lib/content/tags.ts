@@ -13,7 +13,7 @@
 // The "all docs with #tag" browse page (tagBrowsePage.showTag) lives in tag-browse.ts; the links of a
 // rendered doc ([[wikilinks]], links to other docs) are routed by doc-links.ts.
 //
-// folderTagsOf / stripFrontmatter / mdInsert* are stateless cross-cutting utils, exported here and
+// folderTagsOf / stripFrontmatter are stateless cross-cutting utils, exported here and
 // imported by doc-renderer.ts / editor.ts / the graph / inbox.ts. (highlightFirstMatch moved to
 // content-decorators.ts.)
 
@@ -21,7 +21,7 @@ import { t } from '../core/i18n';
 import { escapeHtml } from '../core/utils';
 import { fileMap } from '../core/tree';
 import { contentEl } from '../core/dom-refs';
-import { currentFile, editTextarea } from '../core/state';
+import { currentFile } from '../core/state';
 import { Dialogs } from '../modals/dialogs';
 import { AtlasCombobox } from '../ui/combobox';
 import { loadContent, putDoc, rememberContent } from './content-tree';
@@ -30,6 +30,11 @@ import { canEdit, docRenderer } from './doc-renderer';
 
 export function stripFrontmatter(text: string): string {
   return text.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/, '');
+}
+
+// The lines stripFrontmatter takes off: the doc's line its body starts on.
+export function frontmatterLines(text: string): number {
+  return text.slice(0, text.length - stripFrontmatter(text).length).split(/\r\n?|\n/).length - 1;
 }
 
 export function folderTagsOf(path: string): string[] {
@@ -130,7 +135,8 @@ export class TagStore {
   }
 
   // Persists custom tags: rewrite frontmatter, PUT /api/file (server rebuilds + commits), then update
-  // fileMap and re-render the chips in place. A doc that changed meanwhile is reloaded, not overwritten.
+  // fileMap and re-render the chips in place. A doc that changed meanwhile is merged, or reloaded when
+  // the change touched the frontmatter too, never overwritten.
   private async persistTags(file: FileNode, customTags: string[]): Promise<boolean> {
     let loaded: string;
 
@@ -141,6 +147,7 @@ export class TagStore {
     }
 
     const newContent = TagStore.setFrontmatterTags(loaded, customTags);
+    let mergedText: string | undefined;
 
     try {
       const res = await putDoc({ path: file.path, content: newContent, base_content: loaded });
@@ -151,18 +158,25 @@ export class TagStore {
         return false;
       }
       file.mtime = res.mtime;
+      mergedText = res.written;
     } catch (err) {
       Dialogs.notifyError('tagSaveFailed', (err as Error).message);
 
       return false;
     }
 
-    rememberContent(file, newContent);
     const merged = folderTagsOf(file.path);
 
     for (const tg of customTags) if (!merged.includes(tg)) merged.push(tg);
     file.tags = merged;
 
+    // The save brought more than the tags (a merge, hidden characters dropped): the whole doc renders again.
+    if (mergedText !== undefined) {
+      await docRenderer.reloadChanged(file, mergedText, true);
+
+      return true;
+    }
+    rememberContent(file, newContent);
     if (currentFile && currentFile.path === file.path) {
       const wrap = contentEl.querySelector('.doc-tags');
 
@@ -339,52 +353,3 @@ export const tagStore = new TagStore(docTags);
 export const tagEditor = new TagEditor(tagStore);
 
 tagEditor.init();
-
-// ---- markdown insert primitives (editor.ts's toolbar) — operate on the editTextarea island ----
-export function mdInsertWrap(before: string, after: string, placeholderIfEmpty?: string): void {
-  const ta = editTextarea;
-
-  if (!ta) return;
-
-  const start = ta.selectionStart;
-  const end = ta.selectionEnd;
-  const sel = ta.value.substring(start, end) || placeholderIfEmpty || '';
-  const replacement = before + sel + after;
-
-  ta.setRangeText(replacement, start, end, 'end');
-
-  if (!ta.value.substring(start, end + replacement.length - (before.length + after.length))) {
-    ta.selectionStart = ta.selectionEnd = start + before.length + sel.length;
-  } else {
-    ta.selectionStart = start + before.length;
-    ta.selectionEnd = start + before.length + sel.length;
-  }
-
-  ta.dispatchEvent(new Event('input'));
-}
-
-export function mdInsertLineStart(prefix: string): void {
-  const ta = editTextarea;
-
-  if (!ta) return;
-
-  const v = ta.value;
-  const start = ta.selectionStart;
-  let lineStart = start;
-
-  while (lineStart > 0 && v[lineStart - 1] !== '\n') lineStart--;
-  ta.setRangeText(prefix, lineStart, lineStart, 'end');
-  ta.selectionStart = ta.selectionEnd = start + prefix.length;
-  ta.dispatchEvent(new Event('input'));
-}
-
-export function mdInsertAtCursor(text: string): void {
-  const ta = editTextarea;
-
-  if (!ta) return;
-
-  const start = ta.selectionStart;
-
-  ta.setRangeText(text, start, ta.selectionEnd, 'end');
-  ta.dispatchEvent(new Event('input'));
-}

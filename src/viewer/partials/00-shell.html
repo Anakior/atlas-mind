@@ -92,7 +92,8 @@
         <span id="breadcrumb-sharedby" class="text-emerald-400 whitespace-nowrap" title=""></span>
       </div>
       <div id="breadcrumb-actions" class="flex items-center gap-2 hidden">
-        <!-- Pin/favorite stays out of the menu (one-tap, frequent). -->
+        <!-- Edit and pin stay out of the menu (one tap, frequent). -->
+        <button id="btn-edit" class="px-2.5 py-1 text-xs bg-navy-600 hover:bg-navy-500 text-ink-100 rounded" title="Éditer (E)" data-i18n-title="editTitle" data-i18n="editBtn">&Eacute;diter</button>
         <button id="btn-pin" class="px-2 py-1 text-xs bg-navy-600 hover:bg-navy-500 text-ink-100 rounded flex items-center" title="Épingler" data-i18n-title="pin">
           <svg id="btn-pin-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
         </button>
@@ -113,7 +114,6 @@
         <div id="btn-more-wrap" class="relative">
           <button id="btn-more" class="px-2 py-1 text-xs bg-navy-600 hover:bg-navy-500 text-ink-100 rounded" title="Plus d'actions" data-i18n-title="moreActions">&hellip;</button>
           <div id="btn-more-menu" class="hidden absolute right-0 top-full mt-1 w-52 bg-navy-800 border subtle-border rounded-md shadow-2xl shadow-black/70 py-1 z-30">
-            <button id="btn-edit" class="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-ink-200 text-left hover:bg-navy-700"><span class="w-3.5 text-center leading-none">&#9998;</span><span data-i18n="editBtn">&Eacute;diter</span></button>
             <button id="btn-history" class="hidden w-full items-center gap-2 px-3 py-1.5 text-xs text-ink-200 text-left hover:bg-navy-700 flex" title="Historique du document" data-i18n-title="historyTitle">
               <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-9-9c2.6 0 4.96 1.1 6.6 2.86M21 4v4h-4"/></svg>
               <span data-i18n="historyLabel">Historique</span>
@@ -138,9 +138,9 @@
             <button data-action="delete" class="block w-full text-left px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/15" data-i18n="del">Supprimer</button>
           </div>
         </div>
-        <!-- Edit-mode toggles (shown only while editing). -->
-        <button id="btn-save" class="px-2.5 py-1 text-xs bg-accent hover:brightness-110 text-white rounded hidden" data-i18n="saveBtn">Sauvegarder</button>
+        <!-- Edit-mode actions (shown only while editing), the one that saves last. -->
         <button id="btn-cancel" class="px-2.5 py-1 text-xs bg-navy-600 hover:bg-navy-500 text-ink-100 rounded hidden" data-i18n="cancel">Annuler</button>
+        <button id="btn-save" class="px-2.5 py-1 text-xs bg-accent hover:brightness-110 text-white rounded hidden" data-i18n="saveBtn">Sauvegarder</button>
       </div>
     </div>
     <article id="content" class="max-w-4xl mx-auto px-10 py-10 prose prose-invert prose-a:no-underline hover:prose-a:underline prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-p:text-ink-200 prose-li:text-ink-200 prose-td:text-ink-300 prose-code:text-[#5db5e8] prose-code:bg-accent/10 prose-code:border prose-code:border-accent/15"></article>

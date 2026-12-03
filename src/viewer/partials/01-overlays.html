@@ -80,9 +80,8 @@
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
     </button>
   </div>
-  <nav id="toc-list" class="overflow-y-auto scrollbar-thin p-2 text-xs max-h-[32vh]"></nav>
-  <div id="toc-links" class="overflow-y-auto scrollbar-thin px-2 pt-2 pb-2 text-xs max-h-[28vh] shrink-0"></div>
-  <div id="toc-notes" class="overflow-y-auto scrollbar-thin px-2 pt-2 pb-2 text-xs max-h-[28vh] shrink-0"></div>
+  <!-- Outline, links and notes: drawn by lib/content/doc-panel.ts; no box of its own, the sections are the panel's rows. -->
+  <div id="toc-body" style="display:contents"></div>
 </aside>
 <div id="history-overlay" class="hidden fixed inset-0 z-50 overlay-backdrop">
   <div id="history-card" role="dialog" aria-modal="true" aria-labelledby="history-title" class="panel-card absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl overflow-hidden flex flex-col">

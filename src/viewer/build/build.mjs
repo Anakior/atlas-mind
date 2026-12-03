@@ -30,3 +30,20 @@ esbuild.buildSync({
   logLevel: 'info',
 });
 console.log('[atlas-ts] bundled lib/main.ts -> viewer/vendor/app.bundle.js');
+
+// The doc editor's CodeMirror, apart: loaded on the first edit (lib/editor/editor.ts), served as a
+// vendored lib. Nothing reads its names, so this one is fully minified and tree-shaken; its packages
+// resolve from this toolchain's node_modules, which the sources do not sit under.
+esbuild.buildSync({
+  entryPoints: [join(libDir, 'editor', 'codemirror', 'source-editor.ts')],
+  bundle: true,
+  format: 'iife',
+  target: 'es2020',
+  minify: true,
+  charset: 'utf8',
+  legalComments: 'none',
+  nodePaths: [join(here, 'node_modules')],
+  outfile: join(here, '..', 'vendor', 'codemirror.min.js'),
+  logLevel: 'info',
+});
+console.log('[atlas-ts] bundled lib/editor/codemirror -> viewer/vendor/codemirror.min.js');

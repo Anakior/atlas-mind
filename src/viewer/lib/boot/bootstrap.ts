@@ -206,6 +206,10 @@ export class Boot {
       es.addEventListener('message', (e) => {
         if (e.data === 'reload') this.softReload();
       });
+      // A doc was just written ({path, ai}): an editor open on it says so (extensions may listen too).
+      es.addEventListener('doc', (e) => {
+        document.dispatchEvent(new CustomEvent('atlas:doc-written', { detail: JSON.parse((e as MessageEvent).data) }));
+      });
     } catch (e) {
       console.warn('SSE live-reload unavailable:', e);
     }

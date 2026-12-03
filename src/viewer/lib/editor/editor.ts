@@ -3,105 +3,115 @@
 // enterEditMode, while the doc renderer (content/doc-renderer.ts) and tag browser
 // (content/tag-browse.ts) call leaveEditMode when leaving a doc.
 //
-// Editor owns the markdown toolbar and the split-view edit mode (textarea + live preview, one at a
-// time on a phone). The split UI is built imperatively and the debounced preview rewrite touches
-// ONLY #md-preview — the #md-editor textarea is never recreated, so caret / focus survive
-// (golden E). Kept imperative on purpose: no vDOM reconciliation here. The [[wikilink]] autocomplete is composed in from
-// WikilinkAutocomplete (./wikilink-autocomplete); full-text search is its own concern in ./search.
+// Editor owns the markdown toolbar and the edit mode: one editor, CodeMirror 6 (./codemirror), loaded
+// on the first edit and living in #md-editor, in the reading column; the header is its bar (the
+// toolbar, then Cancel / Save). It opens at the passage being read
+// and reading comes back to the one edited (content/doc-position.ts); the panel stays beside it, with
+// the outline of its text. Its live preview is the doc as it reads; the toolbar's Source button shows
+// the Markdown as written, by reconfiguring the same editor, so caret / focus survive (golden E). Kept imperative on purpose: no vDOM reconciliation here. The [[wikilink]]
+// candidates come from ./wikilinks; full-text search is its own concern in ./search.
 
-import { t } from '../core/i18n';
-import { WikilinkAutocomplete } from './wikilink-autocomplete';
-import { btnEdit, btnSave, btnCancel, contentEl, tocPanel } from '../core/dom-refs';
-import {
-  editMode,
-  setEditMode,
-  editTextarea,
-  setEditTextarea,
-  currentFile,
-  isServerMode,
-} from '../core/state';
-import { fileMap } from '../core/tree';
-import { mdInsertWrap, mdInsertLineStart, mdInsertAtCursor, stripFrontmatter } from '../content/tags';
+import { CM_PHRASES, LANG, t } from '../core/i18n';
+import { btnEdit, btnSave, btnCancel, breadcrumbActions, byId, contentEl } from '../core/dom-refs';
+import { editMode, setEditMode, sourceEditor, setSourceEditor, currentFile, isServerMode } from '../core/state';
+import { url } from '../core/data-csrf';
+import { loadScript } from '../core/load-script';
+import { Wikilinks } from './wikilinks';
 import { loadContent, putDoc, rememberContent } from '../content/content-tree';
 import { Dialogs } from '../modals/dialogs';
 import { markdown } from '../content/markdown';
-import { canEdit, docRenderer } from '../content/doc-renderer';
+import { canEdit, docRenderer, syncDocActions } from '../content/doc-renderer';
+import { openInNewTab } from '../content/doc-links';
+import { readingSpot, scrollToSpot, visibleTop } from '../content/doc-position';
+import { frontmatterLines, stripFrontmatter } from '../content/tags';
 import { sse } from '../core/sse-coord';
-import { tocShow } from '../home/layout-chrome';
+import { docPanel } from '../content/doc-panel';
+import { toast } from '../ui/toast';
+import { settleConflicts } from './merge-dialog';
 
 export class Editor {
   // ---- markdown toolbar ----
   // Built once when this module is first evaluated; the strings are localized via t(), so core/i18n
   // must already be evaluated — the import guarantees that ordering.
+  // The toolbar: [action, tooltip, icon], drawn in the sidebar's line style (Lucide); null = a gap.
+  private static readonly TOOLS: ([string, string, string] | null)[] = [
+    ['bold', 'tbBold', '<path d="M14 12a4 4 0 0 0 0-8H6v8"/><path d="M15 20a4 4 0 0 0 0-8H6v8Z"/>'],
+    ['italic', 'tbItalic', '<path d="M19 4h-9M14 20H5M15 4 9 20"/>'],
+    ['strike', 'tbStrike', '<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>'],
+    null,
+    ['h1', 'tbH1', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="m17 12 3-2v8"/>'],
+    ['h2', 'tbH2', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1"/>'],
+    ['h3', 'tbH3', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2"/><path d="M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2"/>'],
+    null,
+    ['ul', 'tbUl', '<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>'],
+    ['ol', 'tbOl', '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'],
+    ['todo', 'tbTodo', '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8"/>'],
+    ['quote', 'tbQuote', '<path d="M17 6H3M21 12H8M21 18H8M3 12v6"/>'],
+    null,
+    ['link', 'tbLink', '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'],
+    ['code', 'tbCode', '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>'],
+    ['codeblock', 'tbCodeblock', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m10 9-3 3 3 3M14 15l3-3-3-3"/>'],
+    ['table', 'tbTable', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>'],
+    ['hr', 'tbHr', '<path d="M3 12h18"/><path d="M7 6h10M7 18h10" opacity=".45"/>'],
+  ];
+
   private static readonly MD_TOOLBAR_HTML =
-    '' +
-    '<button data-md="bold" class="md-tb-btn" title="' +
-    t('tbBold') +
-    '"><b>B</b></button>' +
-    '<button data-md="italic" class="md-tb-btn" title="' +
-    t('tbItalic') +
-    '"><i>I</i></button>' +
-    '<button data-md="strike" class="md-tb-btn" title="' +
-    t('tbStrike') +
-    '"><s>S</s></button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="h1" class="md-tb-btn">H1</button>' +
-    '<button data-md="h2" class="md-tb-btn">H2</button>' +
-    '<button data-md="h3" class="md-tb-btn">H3</button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="ul" class="md-tb-btn" title="' +
-    t('tbUl') +
+    Editor.TOOLS.map((tool) => {
+      if (!tool) return '<span class="md-tb-sep"></span>';
+      const [action, tip, icon] = tool;
+
+      return '<button type="button" data-md="' + action + '" class="md-tb-btn" title="' + t(tip) + '" aria-label="' + t(tip) + '">' +
+        '<svg class="md-tb-i" viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
+    }).join('') +
+    // Source is a way of seeing the doc, not a format: a word, apart.
+    '<button type="button" data-source class="md-tb-btn md-tb-toggle ml-auto" title="' +
+    t('tbSourceTitle') +
     '">' +
-    t('tbUlLabel') +
-    '</button>' +
-    '<button data-md="ol" class="md-tb-btn" title="' +
-    t('tbOl') +
-    '">' +
-    t('tbOlLabel') +
-    '</button>' +
-    '<button data-md="todo" class="md-tb-btn" title="' +
-    t('tbTodo') +
-    '">' +
-    t('tbTodoLabel') +
-    '</button>' +
-    '<button data-md="quote" class="md-tb-btn" title="' +
-    t('tbQuote') +
-    '">' +
-    t('tbQuoteLabel') +
-    '</button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="link" class="md-tb-btn" title="' +
-    t('tbLink') +
-    '">' +
-    t('tbLinkLabel') +
-    '</button>' +
-    '<button data-md="code" class="md-tb-btn" title="' +
-    t('tbCode') +
-    '">&lt;/&gt;</button>' +
-    '<button data-md="codeblock" class="md-tb-btn" title="' +
-    t('tbCodeblock') +
-    '">' +
-    t('tbCodeblockLabel') +
-    '</button>' +
-    '<button data-md="table" class="md-tb-btn" title="' +
-    t('tbTable') +
-    '">' +
-    t('tbTableLabel') +
-    '</button>' +
-    '<button data-md="hr" class="md-tb-btn" title="' +
-    t('tbHr') +
-    '">' +
-    t('tbHrLabel') +
+    t('tbSource') +
     '</button>';
 
-  // The split-view live-preview debounce timer, cleared on exit. The [[wikilink]] popup, its caret
-  // measurement, and its own timers/listeners live in the composed WikilinkAutocomplete.
-  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  // The toolbar's buttons (data-md) and the shortcuts, each as its edit of the source.
+  private static readonly ACTIONS: Record<string, (ed: SourceEditor) => void> = {
+    bold: (ed) => ed.wrap('**', '**', t('phText')),
+    italic: (ed) => ed.wrap('*', '*', t('phText')),
+    strike: (ed) => ed.wrap('~~', '~~', t('phText')),
+    h1: (ed) => ed.lineStart('# '),
+    h2: (ed) => ed.lineStart('## '),
+    h3: (ed) => ed.lineStart('### '),
+    ul: (ed) => ed.lineStart('- '),
+    ol: (ed) => ed.lineStart('1. '),
+    todo: (ed) => ed.lineStart('- [ ] '),
+    quote: (ed) => ed.lineStart('> '),
+    link: (ed) => ed.wrap('[', '](url)', t('phLabel')),
+    code: (ed) => ed.wrap('`', '`', 'code'),
+    codeblock: (ed) => ed.wrap('\n```\n', '\n```\n', 'code'),
+    hr: (ed) => ed.insert('\n\n---\n\n'),
+    table: (ed) => ed.insert('\n| Col 1 | Col 2 |\n| --- | --- |\n| A | B |\n'),
+  };
+  // Versioned: an upgrade must not run the new viewer against a cached older editor.
+  private static readonly CODEMIRROR_URL = url('/vendor/codemirror.min.js?v=__VERSION__');
+
+  // Source or live preview: the last choice, for the next edit.
+  private static readonly SOURCE_KEY = 'editor-source';
+
+  // The local draft's and the panel outline's debounce timer, cleared on exit.
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
-  private wikilink = new WikilinkAutocomplete();
-  // The text the session started from: sent with the save so the server refuses (409) to overwrite
-  // a doc that changed meanwhile, and compared with the textarea to know if anything would be lost.
+  // The header's height while editing, for the search panel to stick under it.
+  private readonly header = new ResizeObserver(([entry]) =>
+    document.documentElement.style.setProperty('--crumb-h', (entry.target as HTMLElement).offsetHeight + 'px'));
+  // The toolbar, in the header while editing.
+  private toolbar: HTMLElement | null = null;
+  private wikilinks = new Wikilinks();
+  // The text the session started from: sent with the save so the server merges with a doc that changed
+  // meanwhile, and compared with the editor's text to know if anything would be lost.
   private editBase = '';
+  private saving = false;
+  private changedBanner: HTMLElement | null = null;
+
+  // Display names of the AI families the X-Atlas-Author trailer carries; any other is capitalized.
+  private static readonly AI_NAMES: Record<string, string> = {
+    claude: 'Claude', chatgpt: 'ChatGPT', openai: 'ChatGPT', gemini: 'Gemini', mistral: 'Mistral', copilot: 'Copilot',
+  };
 
   constructor() {
     btnEdit.addEventListener('click', () => this.enterEditMode());
@@ -110,10 +120,30 @@ export class Editor {
     window.addEventListener('beforeunload', (e) => {
       if (this.hasUnsavedChanges()) e.preventDefault();
     });
+    document.addEventListener('atlas:doc-written', (e) => this.noticeChange((e as CustomEvent).detail));
+  }
+
+  // The doc open in the editor was just written elsewhere (an AI, another tab): say so, and that the
+  // save will merge. Our own save's echo arrives while it is in flight, or right after.
+  private noticeChange(written: { path: string; ai: string | null }): void {
+    if (!editMode || !currentFile || written.path !== currentFile.path) return;
+    if (this.saving || sse.isSelfSaveMuted(written.path)) return;
+    const ai = written.ai;
+    const text = !ai
+      ? t('editChangedElsewhere')
+      : t('editChangedBy', ai === 'unknown' ? t('yourAi') : Editor.AI_NAMES[ai] || ai.charAt(0).toUpperCase() + ai.slice(1));
+
+    if (!this.changedBanner) {
+      this.changedBanner = document.createElement('div');
+      this.changedBanner.className = 'md-changed';
+      this.changedBanner.setAttribute('role', 'status');
+      contentEl.querySelector('.md-edit')?.prepend(this.changedBanner);
+    }
+    this.changedBanner.textContent = text;
   }
 
   private hasUnsavedChanges(): boolean {
-    return editMode && editTextarea !== null && editTextarea.value !== this.editBase;
+    return editMode && sourceEditor !== null && sourceEditor.text() !== this.editBase;
   }
 
   // ---- local draft: an unsaved edit survives a closed tab, a crash or a click elsewhere ----
@@ -151,76 +181,30 @@ export class Editor {
     this.exitEditMode();
   }
 
-  // The preview shows the doc as it will read: no frontmatter, no language guessing (see Markdown).
-  private static preview(text: string, path: string): string {
-    return markdown.render(stripFrontmatter(text), path, true);
-  }
-
   private mdHandleAction(action: string): void {
-    const ta = editTextarea;
-
-    if (!ta) return;
-    ta.focus();
-
-    switch (action) {
-      case 'bold':
-        mdInsertWrap('**', '**', t('phText'));
-        break;
-      case 'italic':
-        mdInsertWrap('*', '*', t('phText'));
-        break;
-      case 'strike':
-        mdInsertWrap('~~', '~~', t('phText'));
-        break;
-      case 'h1':
-        mdInsertLineStart('# ');
-        break;
-      case 'h2':
-        mdInsertLineStart('## ');
-        break;
-      case 'h3':
-        mdInsertLineStart('### ');
-        break;
-      case 'ul':
-        mdInsertLineStart('- ');
-        break;
-      case 'ol':
-        mdInsertLineStart('1. ');
-        break;
-      case 'todo':
-        mdInsertLineStart('- [ ] ');
-        break;
-      case 'quote':
-        mdInsertLineStart('> ');
-        break;
-      case 'link':
-        mdInsertWrap('[', '](url)', t('phLabel'));
-        break;
-      case 'code':
-        mdInsertWrap('`', '`', 'code');
-        break;
-      case 'codeblock':
-        mdInsertWrap('\n```\n', '\n```\n', 'code');
-        break;
-      case 'hr':
-        mdInsertAtCursor('\n\n---\n\n');
-        break;
-      case 'table':
-        mdInsertAtCursor('\n| Col 1 | Col 2 |\n| --- | --- |\n| A | B |\n');
-        break;
-    }
+    if (sourceEditor && Editor.ACTIONS[action]) Editor.ACTIONS[action](sourceEditor);
   }
 
   // ---- edit-mode lifecycle ----
   async enterEditMode(): Promise<void> {
     if (editMode || !canEdit(currentFile)) return;
-    // Make sure we have the content before switching to edit mode.
+    // The content and the editor itself, both before switching to edit mode.
     let content: string;
+    const codemirror = loadScript(Editor.CODEMIRROR_URL, () => !!window.AtlasCodeMirror);
 
     try {
-      content = await loadContent(currentFile);
+      // In the line endings the editor keeps (it splits on CRLF and CR too), so that its text equals
+      // the doc's while nothing was typed.
+      content = (await loadContent(currentFile)).replace(/\r\n?/g, '\n');
     } catch (e) {
       Dialogs.notifyError('cantLoadDoc', (e as Error).message);
+
+      return;
+    }
+    try {
+      await codemirror;
+    } catch (e) {
+      Dialogs.notifyError('cantLoadEditor', (e as Error).message);
 
       return;
     }
@@ -241,145 +225,84 @@ export class Editor {
       else Editor.writeDraft(path, null);
     }
 
+    // Where the reading was: the editor opens there, in the reading column.
+    const spot = readingSpot();
+
     setEditMode(true);
-    contentEl.classList.remove('max-w-4xl', 'px-10', 'py-10', 'prose', 'prose-invert');
-    contentEl.classList.add('max-w-none', 'px-4', 'py-4');
+    contentEl.classList.remove('prose', 'prose-invert');
 
     const wrap = document.createElement('div');
 
     wrap.className = 'md-edit flex flex-col';
 
-    // On a phone the two panes don't fit side by side: one at a time, Write or Preview.
-    const modes = document.createElement('div');
-
-    modes.className = 'md-modes nf-seg';
-    modes.innerHTML =
-      '<button type="button" class="nf-seg-btn active" data-pane="write">' + t('editWrite') + '</button>' +
-      '<button type="button" class="nf-seg-btn" data-pane="preview">' + t('editPreview') + '</button>';
-
+    const source = localStorage.getItem(Editor.SOURCE_KEY) === '1';
     const toolbar = document.createElement('div');
 
-    toolbar.className =
-      'flex flex-wrap items-center gap-1 px-3 py-2 border subtle-border rounded-t-md bg-navy-800';
+    toolbar.className = 'md-toolbar';
     toolbar.innerHTML = Editor.MD_TOOLBAR_HTML;
 
-    const splitWrap = document.createElement('div');
+    const sourceBtn = toolbar.querySelector('[data-source]')!;
 
-    splitWrap.className =
-      'md-split flex flex-1 min-h-0 border-l border-r border-b subtle-border rounded-b-md overflow-hidden bg-navy-900';
+    sourceBtn.classList.toggle('is-on', source);
+    sourceBtn.setAttribute('aria-pressed', String(source));
 
-    const ta = document.createElement('textarea');
+    // The editor alone, on the page: its live preview is the doc as it reads.
+    const host = document.createElement('div');
 
-    ta.id = 'md-editor';
-    ta.value = content;
-    ta.spellcheck = false;
-    ta.className =
-      'min-w-0 p-5 bg-transparent text-ink-100 resize-none focus:outline-none scrollbar-thin';
-    ta.style.flex = '1 1 0';
-    setEditTextarea(ta);
+    host.id = 'md-editor';
 
-    const divider = document.createElement('div');
-
-    divider.className = 'w-px bg-[#2a2a32] flex-shrink-0';
-
-    const previewEl = document.createElement('article');
-
-    previewEl.id = 'md-preview';
-    previewEl.className =
-      'min-w-0 px-8 py-6 overflow-y-auto scrollbar-thin prose prose-sm prose-invert max-w-none';
-    previewEl.style.flex = '1 1 0';
-    previewEl.innerHTML = Editor.preview(content, path);
-
-    splitWrap.appendChild(ta);
-    splitWrap.appendChild(divider);
-    splitWrap.appendChild(previewEl);
-
-    wrap.appendChild(modes);
-    wrap.appendChild(toolbar);
-    wrap.appendChild(splitWrap);
+    wrap.appendChild(host);
+    // The header becomes the edit bar: the toolbar, then Cancel and Save where the pencil was.
+    byId('breadcrumb').classList.add('is-editing');
+    breadcrumbActions.before(toolbar);
+    this.toolbar = toolbar;
 
     contentEl.innerHTML = '';
     contentEl.appendChild(wrap);
 
+    this.wikilinks.reset();
+    const ed = window.AtlasCodeMirror!.create(host, {
+      doc: content,
+      label: t('editorLabel'),
+      source,
+      onChange: () => this.changed(path),
+      wikilinks: (query) => this.wikilinks.find(query),
+      keys: {
+        'Mod-b': () => this.mdHandleAction('bold'),
+        'Mod-i': () => this.mdHandleAction('italic'),
+        'Mod-l': () => this.mdHandleAction('link'),
+      },
+      phrases: CM_PHRASES[LANG],
+      openLink: (target, wikilink) => openInNewTab(target, wikilink, path),
+      imageUrl: (src) => markdown.imageUrl(src, path),
+      render: (md) => markdown.render(md, path, true),
+      topInset: () => byId('breadcrumb').offsetHeight,
+    });
+
+    setSourceEditor(ed);
     toolbar.addEventListener('click', (e) => {
       const btn = (e.target as Element).closest('[data-md]');
 
       if (btn) this.mdHandleAction((btn as HTMLElement).dataset.md as string);
     });
-    modes.addEventListener('click', (e) => {
-      const btn = (e.target as Element).closest('[data-pane]') as HTMLElement | null;
+    // Source: the Markdown as written everywhere, kept for the next edits.
+    sourceBtn.addEventListener('click', () => {
+      const on = !sourceBtn.classList.contains('is-on');
 
-      if (!btn) return;
-      const preview = btn.dataset.pane === 'preview';
-
-      if (preview) previewEl.innerHTML = Editor.preview(ta.value, path);
-      splitWrap.classList.toggle('show-preview', preview);
-      modes.querySelectorAll('[data-pane]').forEach((b) => b.classList.toggle('active', b === btn));
+      sourceBtn.classList.toggle('is-on', on);
+      sourceBtn.setAttribute('aria-pressed', String(on));
+      localStorage.setItem(Editor.SOURCE_KEY, on ? '1' : '0');
+      ed.setSource(on);
+      ed.focus();
     });
+    this.header.observe(byId('breadcrumb'));
+    if (spot) ed.reveal(spot.line, spot.offset);
+    ed.focus();
 
-    this.wikilink.resetCandidates(); // candidates recompute on the 1st keystroke (catches new docs)
-
-    ta.addEventListener('input', () => {
-      this.wikilink.update();
-      if (this.previewTimer) clearTimeout(this.previewTimer);
-      this.previewTimer = setTimeout(() => {
-        previewEl.innerHTML = Editor.preview(ta.value, path);
-      }, 150);
-      if (this.draftTimer) clearTimeout(this.draftTimer);
-      this.draftTimer = setTimeout(() => {
-        Editor.writeDraft(path, ta.value === this.editBase ? null : ta.value);
-      }, 400);
-    });
-    ta.addEventListener('blur', () => {
-      this.wikilink.scheduleClose();
-    });
-    ta.addEventListener('keydown', (e) => {
-      if (this.wikilink.handleKeydown(e)) return;
-
-      if (e.ctrlKey || e.metaKey) {
-        const k = e.key.toLowerCase();
-
-        if (k === 'b') {
-          e.preventDefault();
-          this.mdHandleAction('bold');
-
-          return;
-        }
-
-        if (k === 'i') {
-          e.preventDefault();
-          this.mdHandleAction('italic');
-
-          return;
-        }
-
-        if (k === 'l') {
-          e.preventDefault();
-          this.mdHandleAction('link');
-
-          return;
-        }
-      }
-
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        mdInsertAtCursor('  ');
-      }
-    });
-
-    ta.focus();
-    ta.setSelectionRange(0, 0);
-    ta.scrollTop = 0;
-
-    btnEdit.classList.add('hidden');
-    btnSave.classList.remove('hidden');
-    btnCancel.classList.remove('hidden');
+    syncDocActions(currentFile);
     // Extensions hook: entering edit mode (hide their doc actions).
     document.dispatchEvent(new CustomEvent('atlas:edit-enter'));
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
-
-    if (typeof tocShow !== 'undefined' && tocShow) tocShow.classList.add('hidden');
+    this.showOutline();
   }
 
   private async saveEdit(): Promise<void> {
@@ -392,97 +315,109 @@ export class Editor {
     }
 
     const file = currentFile;
-    const newContent = editTextarea!.value;
+    const newContent = sourceEditor!.text();
 
+    // Nothing changed: nothing is written, so the file stays as it was to the byte (its line endings,
+    // its BOM), whatever the editor normalised on the way in.
+    if (newContent === this.editBase) {
+      Editor.writeDraft(file.path, null);
+      this.exitEditMode();
+
+      return;
+    }
     (btnSave as HTMLButtonElement).disabled = true;
     btnSave.textContent = t('saving');
+    this.saving = true;
 
     try {
       const res = await putDoc({ path: file.path, content: newContent, base_content: this.editBase });
 
       if (!res.ok) {
-        await this.keepBoth(file, newContent, res.current);
+        await this.settle(res.current, res.chunks);
 
         return;
       }
       Editor.writeDraft(file.path, null);
       file.mtime = res.mtime;
-      rememberContent(file, newContent);
+      rememberContent(file, res.written ?? newContent);
       // Neutralize the live-reload SSE that follows the commit, to avoid a 2nd
       // re-render (flash) on top of the one done when exiting edit mode. Same trick
       // as the checkboxes.
       sse.muteSelfSave(file.path);
       this.exitEditMode();
+      const notes = [res.merged && t('docMerged'), res.hiddenRemoved && t('hiddenRemoved', res.hiddenRemoved)];
+
+      if (notes.some(Boolean)) toast(notes.filter(Boolean).join(' '));
     } catch (e) {
       Dialogs.notifyError('err', (e as Error).message);
     } finally {
+      this.saving = false;
       (btnSave as HTMLButtonElement).disabled = false;
       btnSave.textContent = t('saveBtn');
     }
   }
 
-  // The doc changed since the session opened it (an AI edit, another tab): never overwrite it
-  // unasked. Keep both — this version goes next to it as a new doc — or keep editing, and the
-  // next save replaces the version that came in, as the dialog says.
-  private async keepBoth(file: FileNode, mine: string, current: string): Promise<void> {
-    const copy = Editor.copyPath(file.path);
-    const copyName = copy.slice(copy.lastIndexOf('/') + 1);
-    const keep = await Dialogs.confirm({
-      title: t('conflictTitle'),
-      message: t('conflictMessage', copyName),
-      confirmLabel: t('conflictKeepBoth'),
-      cancelLabel: t('conflictKeepEditing'),
-    });
+  // The doc changed since the session opened it (an AI edit, another tab) and both sides changed the
+  // same passages: the person settles each one, and the result is saved on top of the version that
+  // came in. Keep editing leaves the text as it is; the next save merges again.
+  private async settle(current: string, chunks: MergeChunk[]): Promise<void> {
+    const text = await settleConflicts(chunks);
 
-    if (!keep) {
-      this.editBase = current; // else every later save hits the same 409
-
-      return;
-    }
-    await putDoc({ path: copy, content: mine }); // a new doc: nothing to conflict with
-    Editor.writeDraft(file.path, null);
-    rememberContent(file, current);
-    this.exitEditMode();
-    Dialogs.alert({ title: t('conflictTitle'), message: t('conflictSavedAs', copyName) });
+    if (text === null || !sourceEditor) return;
+    sourceEditor.setText(text);
+    this.editBase = current;
+    await this.saveEdit();
   }
 
-  // "notes/x.md" → "notes/x (my version).md", numbered when that name is already taken.
-  private static copyPath(path: string): string {
-    const dot = path.lastIndexOf('.');
-    const stem = path.slice(0, dot);
-    const ext = path.slice(dot);
-
-    for (let n = 1; ; n++) {
-      const candidate = stem + ' (' + t('myVersionSuffix') + (n > 1 ? ' ' + n : '') + ')' + ext;
-
-      if (!fileMap[candidate]) return candidate;
-    }
-  }
-
-  // Back to reading the doc, through the normal rendering (frontmatter off, tags, notes, links). Its
-  // text is in hand (saved, or the one the session started from), so nothing is fetched.
+  // Back to reading the doc, through the normal rendering (frontmatter off, tags, notes, links), at the
+  // passage being edited. Its text is in hand (saved, or the one the session started from), so
+  // nothing is fetched.
   exitEditMode(): void {
+    const spot = sourceEditor && document.querySelector('main')!.scrollTop > 0 ? sourceEditor.lineAt(visibleTop()) : null;
+
     this.leaveEditMode();
-    if (currentFile) void docRenderer.show(currentFile);
+    if (currentFile) void docRenderer.show(currentFile).then(() => spot && scrollToSpot(spot));
   }
 
   // Leave the session for another page: tear it down, the next page renders itself.
   leaveEditMode(): void {
     this.teardownEditSession();
     setEditMode(false);
-    setEditTextarea(null);
-    contentEl.classList.add('max-w-4xl', 'px-10', 'py-10', 'prose', 'prose-invert');
-    contentEl.classList.remove('max-w-none', 'px-4', 'py-4');
+    contentEl.classList.add('prose', 'prose-invert');
   }
 
-  // Clear the live-preview timer and tear down the wikilink popup so nothing survives the session.
-  private teardownEditSession(): void {
-    this.wikilink.teardown();
+  // The text changed: the local draft and the panel's outline follow, after a pause.
+  private changed(path: string): void {
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => {
+      const text = sourceEditor?.text();
 
-    if (this.previewTimer) {
-      clearTimeout(this.previewTimer);
-      this.previewTimer = null;
-    }
+      if (text !== undefined) Editor.writeDraft(path, text === this.editBase ? null : text);
+      this.showOutline();
+    }, 400);
+  }
+
+  // The panel's outline, from the editor's text: an entry takes the editor to its heading.
+  private showOutline(): void {
+    const text = sourceEditor?.text();
+
+    if (text === undefined) return;
+    docPanel.setOutline(markdown.outlineOf(stripFrontmatter(text), frontmatterLines(text)), (item) => {
+      sourceEditor?.reveal(item.line, 0);
+      sourceEditor?.focus();
+    });
+  }
+
+  // Clear the timer and destroy the source editor, so nothing survives the session.
+  private teardownEditSession(): void {
+    sourceEditor?.destroy();
+    setSourceEditor(null);
+    this.header.disconnect();
+    this.toolbar?.remove();
+    this.toolbar = null;
+    byId('breadcrumb').classList.remove('is-editing');
+    this.changedBanner = null; // the next session makes its own
+
     // Dropped, not flushed: after a save or a discard the draft is already gone and must stay so.
     if (this.draftTimer) {
       clearTimeout(this.draftTimer);

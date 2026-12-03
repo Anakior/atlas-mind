@@ -626,6 +626,7 @@ def commit_change(ctx, subject, *paths, ai=None):
     from server.pure import acl
     schedule_warm()  # the content changed: rescan once it settles
     author, trailers = acl.attribution_for(ctx, ai=ai)
+    _announce(paths, trailers)
     if author is None and not trailers:      # anonymous / local / system → backstop
         _CTX.git_sync.trigger_sync()
         return
@@ -635,6 +636,19 @@ def commit_change(ctx, subject, *paths, ai=None):
     except Exception as e:
         print(f"[commit_change] {e}", file=sys.stderr, flush=True)
         _CTX.git_sync.trigger_sync()         # content is on disk; let the backstop catch it
+
+
+def _announce(paths, trailers):
+    """Tell the open viewers allowed to read them that these docs were just written, and
+    by which AI (the X-Atlas-Author trailer), so an editor open on one says so."""
+    mark = "X-Atlas-Author: ai/"
+    ai = next((t[len(mark):] for t in trailers if t.startswith(mark)), None)
+    for p in paths:
+        try:
+            rel = Path(p).resolve().relative_to(CONFIG.content_root).as_posix()
+        except ValueError:  # outside content/: not a doc
+            continue
+        _CTX.reload_hub.announce(rel, ai)
 
 
 def revert_commits(ctx, subject, shas, ai=None, only=None):

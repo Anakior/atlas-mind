@@ -1,55 +1,100 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { mind, open, sourceText } from './mock-mind';
 
-// GOLDEN E — the editor textarea caret/selection survive the live preview re-render.
+// GOLDEN E — editing keeps its place.
 //
-// Invariant: the split editor builds two sibling nodes, #md-editor (textarea) and
-// #md-preview. The debounced input handler rewrites ONLY preview.innerHTML; the textarea
-// is never recreated or touched (09-editor.js:456-462), so focus + selectionStart/End
-// survive. The runtime rewrite must keep the textarea an untouched imperative island.
-//
-// We trigger the re-render with a no-op `input` event (value unchanged → caret can't move
-// as a side effect of typing) and prove the re-render actually fired by first corrupting
-// #md-preview with a sentinel the handler then overwrites.
+// Invariant: Source and the live preview are one CodeMirror, reconfigured (lib/editor/codemirror/
+// source-editor.ts, setSource). Its DOM is never rebuilt, so the caret, the selection and the focus
+// survive the switch; the choice is kept for the next edit. The editor opens at the passage being
+// read, the cursor on it, and reading comes back to the passage being edited (content/doc-position.ts,
+// over the data-line of the rendered blocks).
 
-test('E — editor caret/selection survive the preview re-render', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#tree');
-  await page.locator('#tree a[data-path="welcome.md"]').click();
-  // Édit lives in the ⋯ actions menu (#btn-more-menu), hidden until opened.
-  await page.locator('#btn-more').click();
-  await page.locator('#btn-edit').click();
+// A fetch made by the service worker skips page.route: no worker, so the doc comes from the mock.
+test.use({ serviceWorkers: 'block' });
 
-  const editor = page.locator('#md-editor');
-  await editor.waitFor();
+test('E — Source keeps the editor, its caret, selection and focus, and is kept for the next edit', async ({ page }) => {
+  await mind(page, { 'docs/e.md': '# Editing keeps its place\n\nbody **bold**\n' });
+  await open(page, 'docs/e.md');
+  await page.keyboard.press('e');
 
-  // Place a non-trivial selection, corrupt the preview, then fire the re-render.
+  const source = page.locator('.md-toolbar [data-source]');
+  const boldLine = page.locator('#md-editor .cm-line').nth(2);
+
+  await expect(boldLine).toHaveText('body bold');
   await page.evaluate(() => {
-    const ta = document.getElementById('md-editor') as HTMLTextAreaElement;
-    ta.focus();
-    ta.setSelectionRange(5, 10);
-    document.getElementById('md-preview')!.innerHTML = '__SENTINEL__';
-    ta.dispatchEvent(new Event('input'));
+    (window as unknown as { __cm: Element | null }).__cm = document.querySelector('#md-editor .cm-editor');
   });
+  await page.keyboard.press('Control+Home');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
 
-  // Wait past the 150ms debounce: the handler overwrites the sentinel with renderMd().
-  await page.waitForFunction(
-    () => document.getElementById('md-preview')!.innerHTML !== '__SENTINEL__',
-    null,
-    { timeout: 2_000 },
-  );
+  await source.click();
+  await expect(source).toHaveAttribute('aria-pressed', 'true');
+  await expect(boldLine).toHaveText('body **bold**');
+  const state = await page.evaluate(() => ({
+    sameEditor: (window as unknown as { __cm: Element | null }).__cm === document.querySelector('#md-editor .cm-editor'),
+    focused: !!document.activeElement?.closest('#md-editor'),
+  }));
 
-  const state = await page.evaluate(() => {
-    const ta = document.getElementById('md-editor') as HTMLTextAreaElement;
-    return {
-      focused: document.activeElement === ta,
-      start: ta.selectionStart,
-      end: ta.selectionEnd,
-      previewLen: document.getElementById('md-preview')!.innerHTML.length,
-    };
-  });
-
-  expect(state.previewLen).toBeGreaterThan(0);  // re-render ran (sentinel gone)
+  expect(state.sameEditor).toBe(true);
   expect(state.focused).toBe(true);
-  expect(state.start).toBe(5);
-  expect(state.end).toBe(10);
+  await page.keyboard.type('Z'); // replaces the selection made before the switch, "# E"
+  await expect.poll(() => sourceText(page)).toBe('Zditing keeps its place\n\nbody **bold**\n');
+
+  await page.locator('#btn-cancel').click();
+  await page.locator('#confirm-ok').click(); // discard the Z
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  await page.keyboard.press('e');
+  await expect(page.locator('.md-toolbar [data-source]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#md-editor .cm-line').nth(2)).toHaveText('body **bold**');
+});
+
+const LONG = '---\ntags: [x]\n---\n# Long\n\n' + Array.from({ length: 40 }, (_, i) => `## Part ${i}\n\n${'text '.repeat(80)}\n`).join('\n');
+
+// Scrolls the page until the block ending with `text` sits 10 px under `bars`; returns that gap.
+async function bringUnder(page: Page, blocks: string, text: string, bars: string): Promise<number> {
+  return page.evaluate(async ([blocks, text, bars]) => {
+    const main = document.querySelector('main')!;
+    const gap = () => {
+      const el = [...document.querySelectorAll(blocks)].find((e) => e.textContent!.trim().endsWith(text));
+
+      return el ? el.getBoundingClientRect().top - document.querySelector(bars)!.getBoundingClientRect().bottom : null;
+    };
+
+    for (let i = 0; i < 40; i++) {
+      const g = gap();
+
+      if (g !== null && Math.abs(g - 10) < 2) return g;
+      main.scrollTop += g === null ? 500 : g - 10;
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+    }
+
+    return gap() ?? NaN;
+  }, [blocks, text, bars]);
+}
+
+const gapUnder = (page: Page, blocks: string, text: string, bars: string) =>
+  page.evaluate(([blocks, text, bars]) => {
+    const el = [...document.querySelectorAll(blocks)].find((e) => e.textContent!.trim().endsWith(text))!;
+
+    return el.getBoundingClientRect().top - document.querySelector(bars)!.getBoundingClientRect().bottom;
+  }, [blocks, text, bars]);
+
+test('E2 — the editor opens at the passage being read, and reading comes back to the one edited', async ({ page }) => {
+  await mind(page, { 'docs/long.md': LONG });
+  await open(page, 'docs/long.md');
+  expect(await bringUnder(page, '#content h2', 'Part 20', '#breadcrumb')).toBeCloseTo(10, 0);
+
+  await page.keyboard.press('e');
+  await page.locator('#md-editor .cm-content').waitFor();
+  await expect.poll(() => gapUnder(page, '#md-editor .cm-line', 'Part 20', '#breadcrumb')).toBeGreaterThan(-15);
+  expect(Math.abs((await gapUnder(page, '#md-editor .cm-line', 'Part 20', '#breadcrumb')) - 10)).toBeLessThan(25);
+  await page.keyboard.type('X'); // the cursor is on the heading read
+  await expect.poll(() => sourceText(page)).toContain('\nX## Part 20\n');
+  await page.keyboard.press('Backspace');
+
+  expect(Math.abs((await bringUnder(page, '#md-editor .cm-line', 'Part 30', '#breadcrumb')) - 10)).toBeLessThan(2);
+  await page.locator('#btn-cancel').click();
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  await expect.poll(() => gapUnder(page, '#content h2', 'Part 30', '#breadcrumb')).toBeGreaterThan(-15);
+  expect(Math.abs((await gapUnder(page, '#content h2', 'Part 30', '#breadcrumb')) - 10)).toBeLessThan(25);
 });
