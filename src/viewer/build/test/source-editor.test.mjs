@@ -25,7 +25,11 @@ function sourceEditor() {
     const host = window.document.createElement('div');
 
     window.document.body.appendChild(host);
-    const editor = window.AtlasCodeMirror.create(host, { doc, label: '', onChange() {}, wikilinks: () => [], keys: {}, phrases: {}, openLink() {}, ...options });
+    const editor = window.AtlasCodeMirror.create(host, {
+      doc, label: '', source: false, onChange() {}, wikilinks: () => [], keys: {}, phrases: {},
+      openLink() {}, imageUrl: (src) => (/^https?:/.test(src) ? null : '/m/' + src), render: (md) => '<table><tr><td>' + md.split('\n').length + ' rows</td></tr></table>',
+      ...options,
+    });
 
     return Object.assign(editor, { host });
   };
@@ -53,13 +57,17 @@ const TRAPS = {
   'html and wikilinks': '<!-- note -->\n<div align="center">[[a|b]] [[c#d]]</div>\n',
 };
 
+// The cursor starts past a closed frontmatter, so its properties stay folded.
+const cursorAt = (text) => /^---\n(?:.*\n)*?(?:---|\.\.\.)(?:\n|$)/.exec(text)?.[0].length ?? 0;
+
 for (const [name, text] of Object.entries(TRAPS)) {
   test(`round trip: ${name}`, () => {
-    const ed = create(asLoaded(text));
+    const loaded = asLoaded(text);
+    const ed = create(loaded);
 
-    assert.equal(ed.text(), asLoaded(text));
+    assert.equal(ed.text(), loaded);
     ed.insert('x');
-    assert.equal(ed.text(), 'x' + asLoaded(text)); // an edit changes only what it touches
+    assert.equal(ed.text(), loaded.slice(0, cursorAt(loaded)) + 'x' + loaded.slice(cursorAt(loaded))); // an edit changes only what it touches
     ed.destroy();
   });
 }
@@ -125,5 +133,63 @@ test('live preview: Ctrl+click opens a link, a plain click does not', () => {
   press(ed.host.querySelector('.cm-wikilink'), { ctrlKey: true });
   press(ed.host.querySelector('.cm-link'), { metaKey: true });
   assert.deepEqual(opened, [['notes/a', true], ['https://x.y', false]]);
+  ed.destroy();
+});
+
+const FRONTMATTER = '---\ntitle: "Plan: x"\ntags: [a, b]\nlist:\n  - one\n  - two\n---\n# Doc\n';
+
+test('live preview: the frontmatter folds into its properties, the cursor starts past it', () => {
+  const ed = create(FRONTMATTER);
+  const props = ed.host.querySelector('.cm-properties');
+  const rows = [...props.querySelectorAll('.cm-prop')].map((r) => [
+    r.querySelector('.cm-prop-key').textContent,
+    [...r.querySelectorAll('.cm-prop-pill')].map((p) => p.textContent).join(',') || r.querySelector('.cm-prop-value').textContent,
+  ]);
+
+  assert.equal(props.querySelector('.cm-properties-title').textContent, 'Properties');
+  assert.deepEqual(rows, [['title', 'Plan: x'], ['tags', 'a,b'], ['list', 'one,two']]);
+  assert.deepEqual(lines(ed), ['# Doc', '']);
+
+  press(props);
+  assert.ok(lines(ed).includes('tags: [a, b]'));
+  assert.equal(ed.text(), FRONTMATTER);
+  ed.destroy();
+});
+
+test('live preview: a table is drawn by the viewer, and comes back as Markdown once clicked', () => {
+  const ed = create('\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nend\n');
+  const table = ed.host.querySelector('.cm-table-block');
+
+  assert.equal(table.textContent, '3 rows');
+  assert.ok(!lines(ed).includes('| a | b |'));
+  press(table);
+  assert.ok(lines(ed).includes('| a | b |'));
+  assert.equal(ed.host.querySelector('.cm-table-block'), null);
+  ed.destroy();
+});
+
+test('live preview: a picture shows; one from elsewhere stays its name', () => {
+  const ed = create('\n![a cat](cat.png) and ![far](https://ex.com/p.png)\n');
+  const img = ed.host.querySelector('img.cm-image');
+
+  assert.equal(img.getAttribute('src'), '/m/cat.png');
+  assert.equal(img.alt, 'a cat');
+  assert.equal(ed.host.querySelector('.cm-remote-image').textContent, 'far');
+  assert.equal(ed.host.querySelector('img[src^="https"]'), null);
+
+  press(img); // its line shows as written, the picture under it
+  assert.equal(lines(ed)[1].startsWith('![a cat](cat.png) and ![far](https://ex.com/p.png)'), true);
+  assert.ok(ed.host.querySelector('img.cm-image'));
+  ed.destroy();
+});
+
+test('Source shows the Markdown as written, and switches back to the live preview', () => {
+  const ed = create('\n## Title\n', { source: true });
+
+  assert.deepEqual(lines(ed), ['', '## Title', '']);
+  assert.ok(ed.host.querySelector('.cm-editor.cm-source'));
+  ed.setSource(false);
+  assert.deepEqual(lines(ed), ['', 'Title', '']);
+  assert.equal(ed.host.querySelector('.cm-editor.cm-source'), null);
   ed.destroy();
 });

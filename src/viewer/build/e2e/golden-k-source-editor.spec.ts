@@ -8,7 +8,8 @@ import { mind, open, sourceText } from './mock-mind';
 //   - Ctrl+F opens the editor's own search, in the page's language;
 //   - saving with nothing changed sends nothing: the file stays as it was, to the byte.
 //   - the live preview: the doc reads as it will, the edited line shows its marks, a box ticks with
-//     one character, a link opens in a new tab on Ctrl+click and is edited on a plain click.
+//     one character, a link opens in a new tab on Ctrl+click and is edited on a plain click; the
+//     frontmatter reads as properties and a table as a table, until a click brings their Markdown.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -143,4 +144,22 @@ test('K7 — Ctrl+click opens a link in a new tab and the edit stays; a plain cl
 
   await pill.click();
   await expect(line(page, 2)).toHaveText('see [[notes/autre|other]]');
+});
+
+test('K8 — the frontmatter reads as properties and a table as a table; a click brings their Markdown', async ({ page }) => {
+  await mind(page, { 'docs/k.md': '---\ntags: [plan, v3]\n---\n# K\n\n| Name | Size |\n| --- | --- |\n| **Editor** | L |\n\nend' });
+  await open(page, 'docs/k.md');
+  await page.keyboard.press('e');
+  const table = page.locator('#md-editor .cm-table-block');
+
+  await expect(page.locator('#md-editor .cm-properties .cm-prop-pill')).toHaveText(['plan', 'v3']);
+  await expect(table.locator('th')).toHaveText(['Name', 'Size']);
+  await expect(table.locator('td strong')).toHaveText('Editor');
+
+  await table.click();
+  await expect(table).toHaveCount(0);
+  await expect(page.locator('#md-editor .cm-line.cm-table').first()).toHaveText('| Name | Size |');
+  await page.locator('#md-editor .cm-properties').click();
+  await expect(page.locator('#md-editor .cm-line').nth(1)).toHaveText('tags: [plan, v3]');
+  await expect(page.locator('#md-editor .cm-table-block')).toHaveCount(1); // the cursor left the table
 });

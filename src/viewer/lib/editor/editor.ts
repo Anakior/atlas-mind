@@ -3,9 +3,9 @@
 // enterEditMode, while the doc renderer (content/doc-renderer.ts) and tag browser
 // (content/tag-browse.ts) call leaveEditMode when leaving a doc.
 //
-// Editor owns the markdown toolbar and the split-view edit mode (the source editor + live preview, one
-// at a time on a phone). The source editor is CodeMirror 6 (./codemirror), loaded on the first edit and
-// living in #md-editor; the debounced preview rewrite touches ONLY #md-preview, so caret / focus
+// Editor owns the markdown toolbar and the edit mode: one editor, CodeMirror 6 (./codemirror), loaded
+// on the first edit and living in #md-editor. Its live preview is the doc as it reads; the toolbar's
+// Source button shows the Markdown as written, by reconfiguring the same editor, so caret / focus
 // survive (golden E). Kept imperative on purpose: no vDOM reconciliation here. The [[wikilink]]
 // candidates come from ./wikilinks; full-text search is its own concern in ./search.
 
@@ -14,7 +14,6 @@ import { btnEdit, btnSave, btnCancel, contentEl } from '../core/dom-refs';
 import { editMode, setEditMode, sourceEditor, setSourceEditor, currentFile, isServerMode } from '../core/state';
 import { url } from '../core/data-csrf';
 import { loadScript } from '../core/load-script';
-import { stripFrontmatter } from '../content/tags';
 import { Wikilinks } from './wikilinks';
 import { loadContent, putDoc, rememberContent } from '../content/content-tree';
 import { Dialogs } from '../modals/dialogs';
@@ -30,65 +29,41 @@ export class Editor {
   // ---- markdown toolbar ----
   // Built once when this module is first evaluated; the strings are localized via t(), so core/i18n
   // must already be evaluated — the import guarantees that ordering.
+  // The toolbar: [action, tooltip, icon], drawn in the sidebar's line style (Lucide); null = a gap.
+  private static readonly TOOLS: ([string, string, string] | null)[] = [
+    ['bold', 'tbBold', '<path d="M14 12a4 4 0 0 0 0-8H6v8"/><path d="M15 20a4 4 0 0 0 0-8H6v8Z"/>'],
+    ['italic', 'tbItalic', '<path d="M19 4h-9M14 20H5M15 4 9 20"/>'],
+    ['strike', 'tbStrike', '<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>'],
+    null,
+    ['h1', 'tbH1', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="m17 12 3-2v8"/>'],
+    ['h2', 'tbH2', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1"/>'],
+    ['h3', 'tbH3', '<path d="M4 12h8M4 18V6M12 18V6"/><path d="M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2"/><path d="M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2"/>'],
+    null,
+    ['ul', 'tbUl', '<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>'],
+    ['ol', 'tbOl', '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'],
+    ['todo', 'tbTodo', '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8"/>'],
+    ['quote', 'tbQuote', '<path d="M17 6H3M21 12H8M21 18H8M3 12v6"/>'],
+    null,
+    ['link', 'tbLink', '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'],
+    ['code', 'tbCode', '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>'],
+    ['codeblock', 'tbCodeblock', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m10 9-3 3 3 3M14 15l3-3-3-3"/>'],
+    ['table', 'tbTable', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>'],
+    ['hr', 'tbHr', '<path d="M3 12h18"/><path d="M7 6h10M7 18h10" opacity=".45"/>'],
+  ];
+
   private static readonly MD_TOOLBAR_HTML =
-    '' +
-    '<button data-md="bold" class="md-tb-btn" title="' +
-    t('tbBold') +
-    '"><b>B</b></button>' +
-    '<button data-md="italic" class="md-tb-btn" title="' +
-    t('tbItalic') +
-    '"><i>I</i></button>' +
-    '<button data-md="strike" class="md-tb-btn" title="' +
-    t('tbStrike') +
-    '"><s>S</s></button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="h1" class="md-tb-btn">H1</button>' +
-    '<button data-md="h2" class="md-tb-btn">H2</button>' +
-    '<button data-md="h3" class="md-tb-btn">H3</button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="ul" class="md-tb-btn" title="' +
-    t('tbUl') +
+    Editor.TOOLS.map((tool) => {
+      if (!tool) return '<span class="md-tb-sep"></span>';
+      const [action, tip, icon] = tool;
+
+      return '<button type="button" data-md="' + action + '" class="md-tb-btn" title="' + t(tip) + '" aria-label="' + t(tip) + '">' +
+        '<svg class="md-tb-i" viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
+    }).join('') +
+    // Source is a way of seeing the doc, not a format: a word, apart.
+    '<button type="button" data-source class="md-tb-btn md-tb-toggle ml-auto" title="' +
+    t('tbSourceTitle') +
     '">' +
-    t('tbUlLabel') +
-    '</button>' +
-    '<button data-md="ol" class="md-tb-btn" title="' +
-    t('tbOl') +
-    '">' +
-    t('tbOlLabel') +
-    '</button>' +
-    '<button data-md="todo" class="md-tb-btn" title="' +
-    t('tbTodo') +
-    '">' +
-    t('tbTodoLabel') +
-    '</button>' +
-    '<button data-md="quote" class="md-tb-btn" title="' +
-    t('tbQuote') +
-    '">' +
-    t('tbQuoteLabel') +
-    '</button>' +
-    '<span class="md-tb-sep"></span>' +
-    '<button data-md="link" class="md-tb-btn" title="' +
-    t('tbLink') +
-    '">' +
-    t('tbLinkLabel') +
-    '</button>' +
-    '<button data-md="code" class="md-tb-btn" title="' +
-    t('tbCode') +
-    '">&lt;/&gt;</button>' +
-    '<button data-md="codeblock" class="md-tb-btn" title="' +
-    t('tbCodeblock') +
-    '">' +
-    t('tbCodeblockLabel') +
-    '</button>' +
-    '<button data-md="table" class="md-tb-btn" title="' +
-    t('tbTable') +
-    '">' +
-    t('tbTableLabel') +
-    '</button>' +
-    '<button data-md="hr" class="md-tb-btn" title="' +
-    t('tbHr') +
-    '">' +
-    t('tbHrLabel') +
+    t('tbSource') +
     '</button>';
 
   // The toolbar's buttons (data-md) and the shortcuts, each as its edit of the source.
@@ -112,8 +87,10 @@ export class Editor {
   // Versioned: an upgrade must not run the new viewer against a cached older editor.
   private static readonly CODEMIRROR_URL = url('/vendor/codemirror.min.js?v=__VERSION__');
 
-  // The split-view live-preview and local-draft debounce timers, cleared on exit.
-  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  // Source or live preview: the last choice, for the next edit.
+  private static readonly SOURCE_KEY = 'editor-source';
+
+  // The local draft's debounce timer, cleared on exit.
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
   private wikilinks = new Wikilinks();
   // The text the session started from: sent with the save so the server merges with a doc that changed
@@ -195,11 +172,6 @@ export class Editor {
     this.exitEditMode();
   }
 
-  // The preview shows the doc as it will read: no frontmatter, no language guessing (see Markdown).
-  private static preview(text: string, path: string): string {
-    return markdown.render(stripFrontmatter(text), path, true);
-  }
-
   private mdHandleAction(action: string): void {
     if (sourceEditor && Editor.ACTIONS[action]) Editor.ACTIONS[action](sourceEditor);
   }
@@ -252,50 +224,26 @@ export class Editor {
 
     wrap.className = 'md-edit flex flex-col';
 
-    // On a phone the two panes don't fit side by side: one at a time, Write or Preview.
-    const modes = document.createElement('div');
-
-    modes.className = 'md-modes nf-seg';
-    modes.innerHTML =
-      '<button type="button" class="nf-seg-btn active" data-pane="write">' + t('editWrite') + '</button>' +
-      '<button type="button" class="nf-seg-btn" data-pane="preview">' + t('editPreview') + '</button>';
-
+    const source = localStorage.getItem(Editor.SOURCE_KEY) === '1';
     const toolbar = document.createElement('div');
 
     toolbar.className =
       'flex flex-wrap items-center gap-1 px-3 py-2 border subtle-border rounded-t-md bg-navy-800';
     toolbar.innerHTML = Editor.MD_TOOLBAR_HTML;
 
-    const splitWrap = document.createElement('div');
+    const sourceBtn = toolbar.querySelector('[data-source]')!;
 
-    splitWrap.className =
-      'md-split flex flex-1 min-h-0 border-l border-r border-b subtle-border rounded-b-md overflow-hidden bg-navy-900';
+    sourceBtn.classList.toggle('is-on', source);
+    sourceBtn.setAttribute('aria-pressed', String(source));
 
+    // The editor alone: its live preview is the doc as it reads.
     const host = document.createElement('div');
 
     host.id = 'md-editor';
-    host.className = 'min-w-0';
-    host.style.flex = '1 1 0';
+    host.className = 'flex-1 min-h-0 border-l border-r border-b subtle-border rounded-b-md overflow-hidden bg-navy-900';
 
-    const divider = document.createElement('div');
-
-    divider.className = 'md-divider w-px bg-[#2a2a32] flex-shrink-0';
-
-    const previewEl = document.createElement('article');
-
-    previewEl.id = 'md-preview';
-    previewEl.className =
-      'min-w-0 px-8 py-6 overflow-y-auto scrollbar-thin prose prose-sm prose-invert max-w-none';
-    previewEl.style.flex = '1 1 0';
-    previewEl.innerHTML = Editor.preview(content, path);
-
-    splitWrap.appendChild(host);
-    splitWrap.appendChild(divider);
-    splitWrap.appendChild(previewEl);
-
-    wrap.appendChild(modes);
     wrap.appendChild(toolbar);
-    wrap.appendChild(splitWrap);
+    wrap.appendChild(host);
 
     contentEl.innerHTML = '';
     contentEl.appendChild(wrap);
@@ -304,7 +252,8 @@ export class Editor {
     const ed = window.AtlasCodeMirror!.create(host, {
       doc: content,
       label: t('editorLabel'),
-      onChange: () => this.changed(path, previewEl),
+      source,
+      onChange: () => this.changed(path),
       wikilinks: (query) => this.wikilinks.find(query),
       keys: {
         'Mod-b': () => this.mdHandleAction('bold'),
@@ -313,6 +262,8 @@ export class Editor {
       },
       phrases: CM_PHRASES[LANG],
       openLink: (target, wikilink) => openInNewTab(target, wikilink, path),
+      imageUrl: (src) => markdown.imageUrl(src, path),
+      render: (md) => markdown.render(md, path, true),
     });
 
     setSourceEditor(ed);
@@ -321,15 +272,15 @@ export class Editor {
 
       if (btn) this.mdHandleAction((btn as HTMLElement).dataset.md as string);
     });
-    modes.addEventListener('click', (e) => {
-      const btn = (e.target as Element).closest('[data-pane]') as HTMLElement | null;
+    // Source: the Markdown as written everywhere, kept for the next edits.
+    sourceBtn.addEventListener('click', () => {
+      const on = !sourceBtn.classList.contains('is-on');
 
-      if (!btn) return;
-      const preview = btn.dataset.pane === 'preview';
-
-      if (preview) previewEl.innerHTML = Editor.preview(ed.text(), path);
-      splitWrap.classList.toggle('show-preview', preview);
-      modes.querySelectorAll('[data-pane]').forEach((b) => b.classList.toggle('active', b === btn));
+      sourceBtn.classList.toggle('is-on', on);
+      sourceBtn.setAttribute('aria-pressed', String(on));
+      localStorage.setItem(Editor.SOURCE_KEY, on ? '1' : '0');
+      ed.setSource(on);
+      ed.focus();
     });
     ed.focus();
 
@@ -416,12 +367,8 @@ export class Editor {
     contentEl.classList.remove('max-w-none', 'px-4', 'py-4');
   }
 
-  // The text changed: the preview follows, and so does the local draft, each after a pause.
-  private changed(path: string, previewEl: HTMLElement): void {
-    if (this.previewTimer) clearTimeout(this.previewTimer);
-    this.previewTimer = setTimeout(() => {
-      if (sourceEditor) previewEl.innerHTML = Editor.preview(sourceEditor.text(), path);
-    }, 150);
+  // The text changed: the local draft follows, after a pause.
+  private changed(path: string): void {
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = setTimeout(() => {
       const text = sourceEditor?.text();
@@ -430,16 +377,12 @@ export class Editor {
     }, 400);
   }
 
-  // Clear the timers and destroy the source editor, so nothing survives the session.
+  // Clear the timer and destroy the source editor, so nothing survives the session.
   private teardownEditSession(): void {
     sourceEditor?.destroy();
     setSourceEditor(null);
     this.changedBanner = null; // the next session makes its own
 
-    if (this.previewTimer) {
-      clearTimeout(this.previewTimer);
-      this.previewTimer = null;
-    }
     // Dropped, not flushed: after a save or a discard the draft is already gone and must stay so.
     if (this.draftTimer) {
       clearTimeout(this.draftTimer);

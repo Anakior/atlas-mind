@@ -123,6 +123,12 @@ export class Markdown {
     return this.besideDoc(target, docPath);
   }
 
+  // A picture written in the doc at docPath, where the reading page loads it from; null for one from
+  // elsewhere, which the reading page does not load either.
+  imageUrl(src: string, docPath: string): string | null {
+    return REMOTE_URL.test(src) ? null : this.besideDoc(src, docPath);
+  }
+
   // "photo.png" in "projets/note.md" → "/projets/photo.png". A URL, an absolute path or an anchor
   // stays as written.
   private besideDoc(href: string, docPath = this.docPath): string {

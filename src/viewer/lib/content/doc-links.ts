@@ -1,8 +1,8 @@
 // The links of a rendered doc stay in Atlas: a [[wikilink]], a Markdown link to another doc
 // ([x](other.md), made absolute by markdown.ts) and an anchor to one of the doc's own headings. A
 // ctrl/cmd/shift-click or a link with a target keeps the browser's behaviour. In the editor, links
-// never leave the edit: the side preview's do nothing, and the source's open in a new tab on a
-// Ctrl+click (openInNewTab).
+// never leave the edit: a click on one puts the cursor there, a Ctrl+click opens it in a new tab
+// (openInNewTab).
 
 import { BASE, url } from '../core/data-csrf';
 import { t } from '../core/i18n';
@@ -57,7 +57,7 @@ contentEl.addEventListener('click', (e) => {
   const a = (e.target as Element).closest('a');
 
   if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  if (a.closest('#md-preview')) {
+  if (a.closest('#md-editor')) {
     e.preventDefault();
 
     return;

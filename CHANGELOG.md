@@ -12,13 +12,17 @@ highlights, not every commit — and versioning tracks the PyPI package.
 - **A real editor for your notes.** Editing a doc now uses CodeMirror: the Markdown is lightly
   coloured (headings, bold, links, code, the frontmatter dimmed), Ctrl+Z / Ctrl+Y undo and redo
   reliably, Ctrl+F finds and replaces, Enter carries a list or a quote on to the next line, and
-  `[[` offers your docs as you type. The side-by-side preview stays. It loads on your first edit
-  only, so reading costs nothing more.
+  `[[` offers your docs as you type. It loads on your first edit only, so reading costs nothing
+  more.
 - **The editor reads like the doc.** Away from the line you are writing, the Markdown marks step
   aside: headings at their size, bold and italics without their stars, links as they read, tasks
   as boxes you tick with a click, all in the reading page's type. The line you are on shows
   everything, to edit it. Ctrl+click (Cmd+click on a Mac) opens a link in a new tab, and the edit
-  stays open.
+  stays open. Pictures show in place, tables are drawn as tables, and the frontmatter folds into a
+  "Properties" block (lists as pills); a click on either brings its Markdown back. The side
+  preview is gone, on a computer and on a phone: the editor is the preview. A **Source** button
+  in the toolbar shows the Markdown as written everywhere, and Atlas remembers the choice. The
+  toolbar's buttons are proper icons now, each with its tooltip.
 - Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
   included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
   keeps it when saved, and that mark no longer counts as a change made meanwhile.

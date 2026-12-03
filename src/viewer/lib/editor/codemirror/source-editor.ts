@@ -3,7 +3,7 @@
 // nothing from the viewer (that would duplicate its state in a second bundle): everything it needs
 // comes in SourceEditorOptions (lib/types/source-editor.ts), and window.AtlasCodeMirror is its door.
 
-import { EditorSelection, EditorState } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, drawSelection, keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, Language, indentUnit, syntaxHighlighting } from '@codemirror/language';
@@ -100,11 +100,19 @@ function wikilinks(find: SourceEditorOptions['wikilinks']) {
   };
 }
 
+// The live preview, or the Markdown as written (Source), switched without rebuilding the editor.
+const mode = new Compartment();
+const sourceMode = EditorView.editorAttributes.of({ class: 'cm-source' });
+
 function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor {
+  const preview = livePreview(options);
+  // The cursor starts past the frontmatter, so its properties stay folded.
+  const frontmatter = /^---\n(?:.*\n)*?(?:---|\.\.\.)(?:\n|$)/.exec(options.doc);
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: options.doc,
+      selection: EditorSelection.cursor(frontmatter ? frontmatter[0].length : 0),
       extensions: [
         keymap.of([
           ...Object.entries(options.keys).map(([key, run]) => ({ key, run: () => (run(), true), preventDefault: true })),
@@ -120,7 +128,7 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
         drawSelection(),
         language,
         syntaxHighlighting(highlight),
-        livePreview(options.openLink),
+        mode.of(options.source ? sourceMode : preview),
         indentUnit.of('  '),
         EditorState.tabSize.of(2),
         EditorView.lineWrapping,
@@ -173,6 +181,7 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
       edit({ changes, selection: state.selection.map(changes, 1) });
     },
     insert: (text) => edit(view.state.replaceSelection(text)),
+    setSource: (on) => view.dispatch({ effects: mode.reconfigure(on ? sourceMode : preview) }),
     destroy: () => view.destroy(),
   };
 }

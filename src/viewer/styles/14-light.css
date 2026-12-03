@@ -39,6 +39,7 @@
 :root[data-theme="light"] #md-editor .cm-line.cm-h4 { color: #3b5b70; }
 :root[data-theme="light"] #md-editor .md-link { color: #0f6f9e; }
 :root[data-theme="light"] #md-editor .cm-wikilink { color: #0f6f9e; background: rgb(var(--accent) / .08); border-color: rgb(var(--accent) / .28); }
+:root[data-theme="light"] #md-editor .cm-prop-pill { color: #0f6f9e; background: rgb(var(--accent) / .08); }
 :root[data-theme="light"] .prose .json-doc-summary { color: rgb(var(--ink-400)); }
 :root[data-theme="light"] .prose .json-doc-summary--invalid { color: #b4232c; }
 :root[data-theme="light"] .image-doc { background: repeating-conic-gradient(#e9e7e1 0% 25%, rgb(var(--navy-700)) 0% 50%) 50% / 24px 24px; }

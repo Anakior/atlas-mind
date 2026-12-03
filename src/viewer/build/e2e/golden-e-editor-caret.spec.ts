@@ -1,50 +1,47 @@
 import { test, expect } from '@playwright/test';
-import { mind, open } from './mock-mind';
+import { mind, open, sourceText } from './mock-mind';
 
-// GOLDEN E — the source editor keeps its caret, selection and focus while the live preview re-renders.
+// GOLDEN E — the Source switch changes how the editor draws the doc, never the editor itself.
 //
-// Invariant: the split editor builds two siblings, #md-editor (CodeMirror) and #md-preview. The
-// debounced change handler rewrites ONLY the preview (lib/editor/editor.ts, changed()); the editor's
-// DOM is never recreated, so focus and selection survive. We corrupt #md-preview with a sentinel the
-// re-render then overwrites (proof it ran), select while it is pending, and check that typing after it
-// replaces that selection.
+// Invariant: Source and the live preview are one CodeMirror, reconfigured (lib/editor/codemirror/
+// source-editor.ts, setSource). Its DOM is never rebuilt, so the caret, the selection and the focus
+// survive the switch; the choice is kept for the next edit.
 
 // A fetch made by the service worker skips page.route: no worker, so the doc comes from the mock.
 test.use({ serviceWorkers: 'block' });
 
-test('E — editor caret/selection survive the preview re-render', async ({ page }) => {
-  await mind(page, { 'docs/e.md': '# Editing keeps its place\n\nbody\n' });
+test('E — Source keeps the editor, its caret, selection and focus, and is kept for the next edit', async ({ page }) => {
+  await mind(page, { 'docs/e.md': '# Editing keeps its place\n\nbody **bold**\n' });
   await open(page, 'docs/e.md');
   await page.keyboard.press('e');
 
-  const firstLine = page.locator('#md-editor .cm-line').first();
-  await firstLine.waitFor();
-  const before = (await firstLine.textContent())!;
+  const source = page.locator('.md-edit [data-source]');
+  const boldLine = page.locator('#md-editor .cm-line').nth(2);
 
+  await expect(boldLine).toHaveText('body bold');
   await page.evaluate(() => {
     (window as unknown as { __cm: Element | null }).__cm = document.querySelector('#md-editor .cm-editor');
-    document.getElementById('md-preview')!.innerHTML = '__SENTINEL__';
   });
   await page.keyboard.press('Control+Home');
-  await page.keyboard.type('X');
   for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
 
-  // Past the 150ms debounce, the handler overwrites the sentinel with the rendered doc.
-  await page.waitForFunction(
-    () => document.getElementById('md-preview')!.innerHTML !== '__SENTINEL__',
-    null,
-    { timeout: 2_000 },
-  );
+  await source.click();
+  await expect(source).toHaveAttribute('aria-pressed', 'true');
+  await expect(boldLine).toHaveText('body **bold**');
   const state = await page.evaluate(() => ({
     sameEditor: (window as unknown as { __cm: Element | null }).__cm === document.querySelector('#md-editor .cm-editor'),
     focused: !!document.activeElement?.closest('#md-editor'),
-    previewLen: document.getElementById('md-preview')!.innerHTML.length,
   }));
 
-  expect(state.previewLen).toBeGreaterThan(0);
   expect(state.sameEditor).toBe(true);
   expect(state.focused).toBe(true);
+  await page.keyboard.type('Z'); // replaces the selection made before the switch, "# E"
+  await expect.poll(() => sourceText(page)).toBe('Zditing keeps its place\n\nbody **bold**\n');
 
-  await page.keyboard.type('Z');
-  await expect(firstLine).toHaveText('XZ' + before.slice(3));
+  await page.locator('#btn-cancel').click();
+  await page.locator('#confirm-ok').click(); // discard the Z
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  await page.keyboard.press('e');
+  await expect(page.locator('.md-edit [data-source]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#md-editor .cm-line').nth(2)).toHaveText('body **bold**');
 });

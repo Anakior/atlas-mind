@@ -59,6 +59,22 @@
   #md-editor .cm-wikilink { color: #36c5f0; font-weight: 500; background: rgba(54,197,240,0.12); border: 1px solid rgba(54,197,240,0.3); border-radius: 0.3rem; padding: 0.03em 0.4em; }
   #md-editor .cm-bullet { color: rgb(var(--ink-400)); }
   #md-editor .cm-task { width: .95em; height: .95em; margin: 0 .3em 0 0; vertical-align: -0.1em; accent-color: rgb(var(--accent)); cursor: pointer; }
+  #md-editor .cm-image { display: block; max-width: 100%; max-height: 32rem; margin: .5em 0; border-radius: 6px; }
+  #md-editor :is(.cm-remote-image, .cm-image-missing) { padding: 0.03em 0.4em; border: 1px dashed currentColor; border-radius: 0.3rem; color: rgb(var(--ink-300)); }
+  #md-editor .cm-remote-image::before { content: '🖼'; font-size: .85em; margin-right: .3em; opacity: .7; }
+  #md-editor .cm-image-missing::before { content: '⚠️'; font-size: .85em; margin-right: .3em; }
+  /* Tables and the properties, drawn as blocks: a click brings their Markdown back. */
+  #md-editor .cm-block { margin: .25em 20px; white-space: normal; cursor: text; } /* the rendered HTML's newlines are not text */
+  #md-editor .cm-table-block { max-width: none; font-size: 1em; overflow-x: auto; }
+  #md-editor .cm-table-block table { margin: .5em 0; }
+  #md-editor .cm-properties { padding: .55em .8em; border: 1px solid rgb(var(--line) / .1); border-radius: 8px; background: rgb(var(--ink-100) / .03); font-family: 'Manrope', system-ui, sans-serif; font-size: 13px; }
+  #md-editor .cm-properties-title { display: block; margin-bottom: .35em; color: rgb(var(--ink-400)); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  #md-editor .cm-prop { display: flex; gap: 1em; padding: .15em 0; }
+  #md-editor .cm-prop-key { flex: 0 0 8em; color: rgb(var(--ink-400)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #md-editor .cm-prop-value { display: flex; flex-wrap: wrap; gap: .3em; min-width: 0; color: rgb(var(--ink-200)); }
+  #md-editor .cm-prop-pill { padding: 0 .55em; border: 1px solid rgb(var(--accent) / .28); border-radius: 999px; background: rgb(var(--accent) / .12); color: #87cdee; font-size: 12px; font-weight: 600; }
+  /* Source: the Markdown as written, in the editor's own type. */
+  #md-editor .cm-source .cm-scroller { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.65; }
   #md-editor .cm-panels { background: rgb(var(--navy-800)); color: rgb(var(--ink-200)); }
   #md-editor .cm-panels-top { border-bottom: 1px solid rgb(var(--line) / .1); }
   #md-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 32px 8px 12px; font-family: 'Manrope', system-ui, sans-serif; font-size: 12px; }

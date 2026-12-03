@@ -1,7 +1,7 @@
 // The source editor the doc editor drives: CodeMirror 6, built apart into vendor/codemirror.min.js
 // (lib/editor/codemirror/) and loaded on the first edit. It knows nothing of the viewer: the Editor
-// hands it the text, the [[wikilink]] candidates, the toolbar's shortcuts, the UI strings, and opens
-// the links it is asked to.
+// hands it the text, the [[wikilink]] candidates, the toolbar's shortcuts, the UI strings, and what
+// the live preview needs of the viewer (where a picture is, how a table renders, opening a link).
 interface SourceEditor {
   text(): string;
   setText(text: string): void;
@@ -11,12 +11,16 @@ interface SourceEditor {
   wrap(before: string, after: string, placeholder: string): void;
   lineStart(prefix: string): void;
   insert(text: string): void;
+  // The Markdown as written everywhere (true), or the live preview.
+  setSource(on: boolean): void;
   destroy(): void;
 }
 
 interface SourceEditorOptions {
   doc: string;
   label: string;
+  // Start in Source rather than in the live preview.
+  source: boolean;
   onChange(): void;
   // The docs to offer after `[[`, best first; `target` is what goes between the brackets.
   wikilinks(query: string): { label: string; detail: string; target: string }[];
@@ -26,4 +30,8 @@ interface SourceEditorOptions {
   phrases: Record<string, string>;
   // A link of the live preview Ctrl+clicked: a [[wikilink]]'s target, or a link's URL as written.
   openLink(target: string, wikilink: boolean): void;
+  // Where a picture of the doc is, as written in it; null for one from elsewhere, not loaded.
+  imageUrl(src: string): string | null;
+  // A block of the doc (a table) as the reading page renders it: sanitized HTML.
+  render(markdown: string): string;
 }

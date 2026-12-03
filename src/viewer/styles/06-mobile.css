@@ -12,17 +12,13 @@
     body.sidebar-open #sidebar-backdrop { display: block; }
     #sidebar-show-inline { display: inline-flex !important; }
     #btn-download { display: none !important; }
-    /* Writing on a phone: one pane at a time (Write / Preview), the toolbar scrolls sideways. */
+    /* Writing on a phone: the toolbar scrolls sideways. */
     .md-edit { height: calc(100vh - 6.5rem); height: calc(100dvh - 6.5rem); }
-    .md-edit .md-modes { display: grid; }
     .md-edit > .flex-wrap { flex-wrap: nowrap; overflow-x: auto; }
     .md-edit .md-tb-btn { white-space: nowrap; flex-shrink: 0; }
-    .md-split > .md-divider { display: none; }
-    .md-split > #md-preview { display: none; padding: 1rem 1.25rem; }
-    .md-split.show-preview > #md-editor { display: none; }
-    .md-split.show-preview > #md-preview { display: block; }
     /* 16px: below it, iOS zooms the page in when the editor takes focus. */
-    #md-editor .cm-scroller { font-size: 16px; }
+    #md-editor .cm-scroller, #md-editor .cm-source .cm-scroller { font-size: 16px; }
+    #md-editor .cm-block { margin: .25em 1rem; }
     #md-editor .cm-content { padding: 1rem 0; }
     #md-editor .cm-line { padding: 0 1rem; }
     /* Todo widget: full width when expanded, pill when collapsed */

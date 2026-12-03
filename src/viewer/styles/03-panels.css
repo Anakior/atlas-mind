@@ -37,9 +37,11 @@
   .palette-active .text-ink-100 { color: rgb(var(--ink-100)); }
   .md-tb-btn { padding: 5px 9px; border-radius: 4px; color: rgb(var(--ink-300)); font-size: 12px; font-weight: 500; min-width: 32px; text-align: center; transition: background 0.08s, color 0.08s; }
   .md-tb-btn:hover { background: rgb(var(--ink-100) / 0.06); color: rgb(var(--ink-100)); }
-  /* The edit view fills the screen under the header; the Write/Preview switch is the phone's. */
+  .md-tb-btn:has(.md-tb-i) { padding: 6px 8px; min-width: 0; }
+  .md-tb-i { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  /* The edit view fills the screen under the header. */
   .md-edit { height: calc(100vh - 11rem); height: calc(100dvh - 11rem); }
-  .md-edit .md-modes { display: none; margin-bottom: 0.5rem; } /* beats .nf-seg's grid: a phone thing */
+  .md-tb-toggle.is-on { background: rgb(var(--accent) / 0.16); color: rgb(var(--ink-100)); }
   .md-tb-sep { width: 1px; background: #2a2a32; margin: 3px 4px; }
   /* Single backdrop for ALL overlays/modals — one source of truth so they never
      drift apart (matches the Tasks view: navy tint + 12px blur). */

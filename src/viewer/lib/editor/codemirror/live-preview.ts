@@ -1,15 +1,16 @@
 // Live preview: away from the lines the cursor is on, the Markdown marks step aside and the text reads
 // as it will, in the reading page's type. Headings take their size, bold and italics lose their stars,
 // links look as they read ([[wikilinks]] as pills) and open with Ctrl+click, a plain click being for
-// editing them; tasks become boxes. On the cursor's lines everything shows again, to edit. Only the
-// drawing changes: the doc stays as written, and a box clicked changes its one character.
+// editing them; tasks become boxes, pictures show. Tables and the frontmatter ("Properties") are drawn
+// as blocks, back to their Markdown as a whole once the cursor is in them. Only the drawing changes:
+// the doc stays as written, and a box clicked changes its one character.
 
-import type { EditorState, Range } from '@codemirror/state';
+import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 
-type OpenLink = SourceEditorOptions['openLink'];
+type Options = Pick<SourceEditorOptions, 'openLink' | 'imageUrl' | 'render'>;
 
 const hide = Decoration.replace({});
 const MAC = /Mac|iP(hone|ad)/.test(navigator.platform);
@@ -60,22 +61,161 @@ class TaskBox extends WidgetType {
   }
 }
 
+// A picture of the mind, as it reads; one from elsewhere stays a name to open by hand, as on the
+// reading page (its address could carry out what an agent read).
+// A drawn element that hides its Markdown: a click puts the cursor there, which brings it back.
+function revealOnClick(view: EditorView, el: HTMLElement): HTMLElement {
+  el.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    view.dispatch({ selection: { anchor: view.posAtDOM(el) } });
+    view.focus();
+  });
+
+  return el;
+}
+
+class Picture extends WidgetType {
+  constructor(private readonly src: string, private readonly alt: string, private readonly url: string | null) {
+    super();
+  }
+
+  eq(other: Picture): boolean {
+    return other.src === this.src && other.alt === this.alt && other.url === this.url;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    if (!this.url) return revealOnClick(view, Picture.named(this.alt || this.src, this.src, 'cm-remote-image'));
+    const img = document.createElement('img');
+
+    img.className = 'cm-image';
+    img.src = this.url;
+    img.alt = this.alt;
+    img.addEventListener('load', () => view.requestMeasure());
+    img.addEventListener('error', () => img.replaceWith(revealOnClick(view, Picture.named(this.alt || this.src, this.src, 'cm-image-missing'))));
+
+    return revealOnClick(view, img);
+  }
+
+  private static named(text: string, title: string, cls: string): HTMLElement {
+    const span = document.createElement('span');
+
+    span.className = cls;
+    span.textContent = text;
+    span.title = title;
+
+    return span;
+  }
+}
+
+// A table or the properties, drawn as a block.
+abstract class Block extends WidgetType {
+  protected abstract draw(el: HTMLElement): void;
+
+  toDOM(view: EditorView): HTMLElement {
+    const el = document.createElement('div');
+
+    this.draw(el);
+
+    return revealOnClick(view, el);
+  }
+
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+class TableBlock extends Block {
+  constructor(private readonly html: string) {
+    super();
+  }
+
+  eq(other: TableBlock): boolean {
+    return other.html === this.html;
+  }
+
+  protected draw(el: HTMLElement): void {
+    el.className = 'cm-block cm-table-block prose prose-invert';
+    el.innerHTML = this.html; // the viewer's own rendering, sanitized
+  }
+}
+
+class PropertiesBlock extends Block {
+  constructor(private readonly label: string, private readonly entries: [string, string[]][]) {
+    super();
+  }
+
+  eq(other: PropertiesBlock): boolean {
+    return other.label === this.label && JSON.stringify(other.entries) === JSON.stringify(this.entries);
+  }
+
+  protected draw(el: HTMLElement): void {
+    el.className = 'cm-block cm-properties';
+    el.append(span('cm-properties-title', this.label));
+    for (const [key, values] of this.entries) {
+      const row = document.createElement('div');
+      const value = span('cm-prop-value', values.length === 1 ? values[0] : '');
+
+      row.className = 'cm-prop';
+      if (values.length > 1) value.append(...values.map((v) => span('cm-prop-pill', v)));
+      row.append(span('cm-prop-key', key), value);
+      el.append(row);
+    }
+  }
+}
+
+function span(cls: string, text: string): HTMLElement {
+  const el = document.createElement('span');
+
+  el.className = cls;
+  el.textContent = text;
+
+  return el;
+}
+
+// The frontmatter's top-level keys and values, read for display only: `key: value`, an inline list
+// `[a, b]`, or `- item` lines under a key. Anything deeper stays in the Markdown, a click away.
+function properties(yaml: string): [string, string[]][] {
+  const unquote = (s: string) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
+  const out: [string, string[]][] = [];
+
+  for (const text of yaml.split('\n')) {
+    const item = /^\s+-\s+(.*)$/.exec(text);
+    const pair = /^([^\s#][^:]*):\s*(.*)$/.exec(text);
+
+    if (item && out.length) out[out.length - 1][1].push(unquote(item[1]));
+    else if (pair) {
+      const list = /^\[(.*)\]$/.exec(pair[2].trim());
+      const values = list ? list[1].split(',') : [pair[2]];
+
+      out.push([pair[1].trim(), values.map(unquote).filter(Boolean)]);
+    }
+  }
+
+  return out;
+}
+
 const bullet = Decoration.replace({ widget: new Bullet() });
 const box = (checked: boolean) => Decoration.replace({ widget: new TaskBox(checked) });
 const line = (cls: string) => Decoration.line({ class: cls });
 
+// What blocks() draws: a table or a closed frontmatter, at the top of the doc's tree.
+function drawnAsBlock(state: EditorState, name: string, from: number, to: number): boolean {
+  return name === 'Table' || (name === 'Frontmatter' && /\n(---|\.\.\.)$/.test(state.doc.sliceString(Math.max(from, to - 4), to)));
+}
+
 // The lines a selection touches: there, nothing is hidden.
-function activeLines(state: EditorState): (pos: number) => boolean {
+function activeLines(state: EditorState): (pos: number, to?: number) => boolean {
   const spans = state.selection.ranges.map((r) => [state.doc.lineAt(r.from).number, state.doc.lineAt(r.to).number]);
 
-  return (pos) => {
-    const n = state.doc.lineAt(pos).number;
+  return (pos, to = pos) => {
+    const first = state.doc.lineAt(pos).number;
+    const last = state.doc.lineAt(to).number;
 
-    return spans.some(([from, to]) => n >= from && n <= to);
+    return spans.some(([from, end]) => from <= last && end >= first);
   };
 }
 
-function build(view: EditorView): DecorationSet {
+function inline(view: EditorView, options: Options): DecorationSet {
   const { state } = view;
   const doc = state.doc;
   const active = activeLines(state);
@@ -93,8 +233,15 @@ function build(view: EditorView): DecorationSet {
       from,
       to,
       enter: (ref) => {
-        if (ref.name === 'Image') return false; // pictures come in a later step: left as written
-        visit(ref.node);
+        const node = ref.node;
+
+        if (node.parent?.name === 'Document' && drawnAsBlock(state, node.name, node.from, node.to) && !active(node.from, node.to)) return false;
+        if (node.name === 'Image') {
+          image(node);
+
+          return false;
+        }
+        visit(node);
 
         return true;
       },
@@ -116,7 +263,7 @@ function build(view: EditorView): DecorationSet {
     else if (name === 'QuoteMark') hideOff(a, space(b) ? b + 1 : b);
     else if (name === 'FencedCode') eachLine(a, b, (l) => out.push(line('cm-codeblock').range(l)));
     else if (name === 'Frontmatter') eachLine(a, b, (l) => out.push(line('cm-frontmatter').range(l)));
-    else if (name === 'Table') eachLine(a, b, (l) => out.push(line('cm-table').range(l))); // drawn in a later step: aligned meanwhile
+    else if (name === 'Table') eachLine(a, b, (l) => out.push(line('cm-table').range(l)));
     else if (name === 'HorizontalRule' && !active(a)) out.push(line('cm-hr').range(doc.lineAt(a).from), hide.range(a, b));
     else if (name === 'ListMark' && !active(a)) listMark(node);
     else if (name === 'TaskMarker' && !active(a)) out.push(box(/x/i.test(doc.sliceString(a, b))).range(a, b));
@@ -139,6 +286,19 @@ function build(view: EditorView): DecorationSet {
     out.push(hide.range(node.from, label), (node.name === 'WikiLink' ? wikiPill : linkText).range(label, textTo), hide.range(textTo, node.to));
   }
 
+  // The picture in place of its Markdown; on the cursor's line, under it.
+  function image(node: SyntaxNode): void {
+    const url = node.getChild('URL');
+    const marks = node.getChildren('LinkMark');
+
+    if (!url || marks.length < 2) return;
+    const src = doc.sliceString(url.from, url.to);
+    const widget = new Picture(src, doc.sliceString(marks[0].to, marks[1].from), options.imageUrl(src));
+
+    if (active(node.from)) out.push(Decoration.widget({ widget, side: 1 }).range(node.to));
+    else out.push(Decoration.replace({ widget }).range(node.from, node.to));
+  }
+
   // A bullet becomes a dot, a task's dash gives way to its box; numbers stay.
   function listMark(node: SyntaxNode): void {
     const mark = doc.sliceString(node.from, node.to);
@@ -149,6 +309,50 @@ function build(view: EditorView): DecorationSet {
   }
 
   return Decoration.set(out, true);
+}
+
+// The top-level tables and the frontmatter the cursor is not in, as blocks. A table is rendered by
+// the viewer, once per text (the cursor moving redraws this set, not the tables).
+function blocks(options: Options): Extension {
+  const rendered = new Map<string, string>();
+  const render = (md: string) => {
+    if (!rendered.has(md)) {
+      if (rendered.size > 200) rendered.clear();
+      rendered.set(md, options.render(md));
+    }
+
+    return rendered.get(md)!;
+  };
+  const build = (state: EditorState): DecorationSet => {
+    const active = activeLines(state);
+    const out: Range<Decoration>[] = [];
+    const cursor = syntaxTree(state).cursor();
+
+    if (cursor.firstChild()) {
+      do {
+        const { name } = cursor;
+        // Whole lines: a block replaces nothing less.
+        const from = state.doc.lineAt(cursor.from).from;
+        const to = state.doc.lineAt(cursor.to).to;
+
+        if (!drawnAsBlock(state, name, cursor.from, cursor.to) || active(from, to)) continue;
+        const md = state.doc.sliceString(from, to);
+        const widget = name === 'Table'
+          ? new TableBlock(render(md))
+          : new PropertiesBlock(state.phrase('Properties'), properties(md.slice(md.indexOf('\n') + 1, md.lastIndexOf('\n'))));
+
+        out.push(Decoration.replace({ widget, block: true }).range(from, to));
+      } while (cursor.nextSibling());
+    }
+
+    return Decoration.set(out);
+  };
+
+  return StateField.define<DecorationSet>({
+    create: build,
+    update: (deco, tr) => (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState) ? build(tr.state) : deco),
+    provide: (field) => EditorView.decorations.from(field),
+  });
 }
 
 // Where a link under the pointer leads: a [[wikilink]]'s target, a link's URL.
@@ -170,18 +374,18 @@ function linkAt(view: EditorView, pos: number): { target: string; wikilink: bool
   return null;
 }
 
-export function livePreview(open: OpenLink) {
-  return ViewPlugin.fromClass(
+export function livePreview(options: Options): Extension {
+  const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
 
       constructor(view: EditorView) {
-        this.decorations = build(view);
+        this.decorations = inline(view, options);
       }
 
       update(u: ViewUpdate): void {
         if (u.docChanged || u.selectionSet || u.viewportChanged || syntaxTree(u.state) !== syntaxTree(u.startState))
-          this.decorations = build(u.view);
+          this.decorations = inline(u.view, options);
       }
     },
     {
@@ -189,16 +393,17 @@ export function livePreview(open: OpenLink) {
       eventHandlers: {
         mousedown(e, view) {
           if (!(e.ctrlKey || e.metaKey) || !(e.target as Element).closest('.cm-wikilink, .cm-link')) return false;
-          const pos = view.posAtDOM(e.target as Node);
-          const found = linkAt(view, pos);
+          const found = linkAt(view, view.posAtDOM(e.target as Node));
 
           if (!found) return false;
           e.preventDefault();
-          open(found.target, found.wikilink);
+          options.openLink(found.target, found.wikilink);
 
           return true;
         },
       },
     },
   );
+
+  return [plugin, blocks(options)];
 }

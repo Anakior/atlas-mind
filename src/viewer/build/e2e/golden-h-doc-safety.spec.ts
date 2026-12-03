@@ -101,7 +101,7 @@ test('H5 — leaving the editor renders the doc as it reads (no frontmatter head
 
   await page.keyboard.press('e');
   await page.locator('#md-editor').waitFor();
-  await expect(page.locator('#md-preview')).not.toContainText('tags: [demo]');
+  await expect(page.locator('#md-editor .cm-properties')).toContainText('demo'); // folded, not a heading
   await page.locator('#btn-cancel').click();
 
   await expect(page.locator('#md-editor')).toHaveCount(0);
