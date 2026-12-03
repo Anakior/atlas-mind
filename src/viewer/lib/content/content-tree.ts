@@ -70,7 +70,10 @@ export async function loadContent(file: FileNode): Promise<string> {
 // text and the passages both sides changed.
 export async function putDoc(
   body: FilePutBody,
-): Promise<{ ok: true; mtime: number; merged?: string } | { ok: false; current: string; chunks: MergeChunk[] }> {
+): Promise<
+  | { ok: true; mtime: number; written?: string; merged: boolean; hiddenRemoved: number }
+  | { ok: false; current: string; chunks: MergeChunk[] }
+> {
   const res = await fetch('/api/file', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -85,9 +88,16 @@ export async function putDoc(
     return { ok: false, current, chunks: refused.chunks ?? [{ mine: body.content, theirs: current }] };
   }
   if (!res.ok) throw requestError(res.status);
-  const saved = (await res.json()) as { mtime?: number; merged?: string };
+  // `written`: the text saved when it is not the one sent (merged, or hidden characters dropped).
+  const saved = (await res.json()) as { mtime?: number; written?: string; merged?: boolean; hidden_removed?: number };
 
-  return { ok: true, mtime: saved.mtime || Math.floor(Date.now() / 1000), merged: saved.merged };
+  return {
+    ok: true,
+    mtime: saved.mtime || Math.floor(Date.now() / 1000),
+    written: saved.written,
+    merged: !!saved.merged,
+    hiddenRemoved: saved.hidden_removed ?? 0,
+  };
 }
 
 // Shared with the todo widget + showWelcome; exported here as the common owner those modules import.

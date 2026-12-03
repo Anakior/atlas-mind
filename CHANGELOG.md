@@ -26,9 +26,10 @@ highlights, not every commit — and versioning tracks the PyPI package.
 - **No separate edit mode any more.** An Edit button sits in the header, before the pin and the ⋯
   menu. The editor opens in the reading column at the passage you were reading, the cursor on it,
   and saving or cancelling brings you back to the passage you were editing. While you edit, the
-  header is the one edit bar, at the same height: the formatting buttons, then Cancel and Save. The "On this doc" panel stays beside
-  the editor: its outline follows what you write and takes you to a heading, a note's row selects
-  its passage, and a link opens in a new tab, so the edit stays open.
+  header is the one edit bar, at the same height: the formatting buttons, then Cancel and Save.
+  The "On this doc" panel stays beside the editor: its outline follows what you write and takes
+  you to a heading, a note's row selects its passage, and a link opens in a new tab, so the edit
+  stays open.
 - Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
   included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
   keeps it when saved, and that mark no longer counts as a change made meanwhile.
@@ -39,9 +40,16 @@ highlights, not every commit — and versioning tracks the PyPI package.
   the same way instead of reloading the doc.
 - While you edit a doc, a banner says when someone writes to it meanwhile, and which AI did, so
   you know the save will merge. Only the people allowed to read the doc are told.
+- **Hidden characters go from your own saves too**, as they already did from an AI's writes:
+  text pasted from a mail or a web page can no longer slip in invisible instructions for your AI.
+  A notice says how many were removed, and the Activity shows it.
 
 ### Fixed
 - The editor's Write / Preview switch, meant for phones, showed on a computer too.
+- In the editor, the next lines of a long list item started back under its bullet; they now start
+  under its text.
+- The "On this doc" panel covered the right of the text unless the window was very wide. The text
+  keeps clear of it now: centred while there is room for both, beside the panel otherwise.
 - In the light theme, the selected option of a segmented control (New doc, the editor on a phone)
   was unreadable.
 - The "On this doc" panel could come back over the editor when you started editing a doc right

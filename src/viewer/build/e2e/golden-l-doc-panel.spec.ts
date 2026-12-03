@@ -8,6 +8,7 @@ import { mind, open, sourceText } from './mock-mind';
 //   - nothing to show: no panel and no handle; Ctrl+J hides it for this doc, and it stays hidden;
 //   - beside the editor too: its outline follows the text and takes the editor to a heading, and a
 //     link opens in a new tab, so the edit stays.
+//   - the text column keeps clear of the panel: centred while there is room for both, beside it if not.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -80,6 +81,34 @@ test('L4 — Ctrl+J hides the panel for this doc, and it stays hidden', async ({
 
   await page.locator('#toc-show').click();
   await expect(panel(page)).toBeVisible();
+});
+
+test('L6 — the text column keeps clear of the panel, and is centred again when there is room', async ({ page }) => {
+  await mind(page, { 'docs/o.md': OUTLINED });
+  const room = () =>
+    page.evaluate(() => {
+      const text = document.getElementById('content')!;
+      const box = text.getBoundingClientRect();
+      const main = document.querySelector('main')!.getBoundingClientRect();
+
+      return {
+        clear: document.getElementById('toc-panel')!.getBoundingClientRect().left - (box.right - parseFloat(getComputedStyle(text).paddingRight)),
+        offCentre: Math.abs(box.left - main.left - (main.right - box.right)),
+      };
+    });
+
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page, 'docs/o.md');
+  await expect(panel(page)).toBeVisible();
+  expect((await room()).clear).toBeGreaterThanOrEqual(0);
+
+  await page.keyboard.press('e'); // the editor lives in the same column
+  await page.locator('#md-editor .cm-content').waitFor();
+  expect((await room()).clear).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 2200, height: 800 });
+  expect((await room()).offCentre).toBeLessThan(2);
 });
 
 test('L5 — beside the editor, the outline follows the text and takes the editor there; a link opens in a new tab', async ({ page, context }) => {

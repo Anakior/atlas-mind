@@ -86,6 +86,9 @@
     #todo-body { max-height: min(50vh, 26rem) !important; }
     /* Bottom gutter so the last actionable rows can be scrolled clear of the widget. */
     #content { padding-bottom: 5rem; }
+    /* The "On this doc" panel floats at the right (right-6, w-64): the column keeps clear of it,
+       centred while there is room for both, then beside it, narrower if it must. */
+    body:has(#toc-panel:not(.hidden)) #content { margin-right: max(17.5rem, calc((100% - 56rem) / 2)); }
   }
   @media (min-width: 768px) and (max-height: 900px) {
     #todo-body { max-height: 38vh !important; }

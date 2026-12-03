@@ -14,6 +14,7 @@ import type { MarkdownConfig, MarkdownParser } from '@lezer/markdown';
 import type { SyntaxNode } from '@lezer/common';
 import { tags } from '@lezer/highlight';
 import { livePreview } from './live-preview';
+import { hangingIndent } from './hanging-indent';
 
 // A YAML block opening the doc, between `---` lines: one quiet span, not a horizontal rule
 // followed by a heading.
@@ -133,6 +134,7 @@ function create(parent: HTMLElement, options: SourceEditorOptions): SourceEditor
         indentUnit.of('  '),
         EditorState.tabSize.of(2),
         EditorView.lineWrapping,
+        hangingIndent,
         EditorView.scrollMargins.of(() => ({ top: options.topInset() })),
         search({ top: true }),
         autocompletion({ override: [wikilinks(options.wikilinks)], icons: false }),

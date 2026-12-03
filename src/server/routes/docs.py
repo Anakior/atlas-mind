@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 import server as _s
 import store
-from server.pure import docs, export, merge3, quotes
+from server.pure import docs, export, injection, mcp_call, merge3, quotes
 from server.pure.docs import move_file
 from server.pure.queries import _touched_visible
 from server.pure.uploads import clean_path
@@ -26,11 +26,12 @@ from server.render import share_page
 def file_put(handler):
     """PUT /api/file — write a .md/.html doc (CSRF enforced at the verb level in
     do_PUT, per-document rights below). When `base_content` no longer matches, the edit
-    is merged with what was saved meanwhile (`merged` in the answer), or 409 with the
-    passages both sides changed."""
+    is merged with what was saved meanwhile (`merged`), or 409 with the passages both
+    sides changed. Hidden characters are dropped (`hidden_removed`), as from an agent;
+    when the text written is not the one sent, the answer carries it (`written`)."""
     data = handler._read_json()
     rel = (data.get("path") or "").strip()
-    content = data.get("content", "")
+    content = sent = data.get("content", "")
     if not rel or docs.hidden_segment(rel):  # "..", .trash/…
         handler._send_json(400, {"error": "invalid path"})
         return
@@ -84,6 +85,11 @@ def file_put(handler):
                                          "current": current, "chunks": chunks})
                 return
             content = merged
+    # Pasted text can carry invisible instructions, whoever pastes it: they go here too.
+    clean = injection.strip_invisible(content)
+    removed = len(content) - len(clean)
+    content = clean
+    written = content if content != sent else None
     if bom and not content.startswith(bom):
         content = bom + content
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -105,10 +111,14 @@ def file_put(handler):
         subject = f"{'checked' if task.get('checked') else 'unchecked'}: {label}"
     else:
         subject = f"edited: {target.stem}"
-    _s.commit_change(ctx, subject, target)
+    _s.commit_change(ctx, subject + mcp_call._removed_note(removed), target)
     answer = {"ok": True, "mtime": int(target.stat().st_mtime)}
+    if written is not None:
+        answer["written"] = written
     if merged is not None:
-        answer["merged"] = merged
+        answer["merged"] = True
+    if removed:
+        answer["hidden_removed"] = removed
     handler._send_json(200, answer)
 
 

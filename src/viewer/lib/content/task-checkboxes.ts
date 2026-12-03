@@ -70,11 +70,11 @@ export class TaskCheckboxes {
 
             if (res.ok) {
               file.mtime = res.mtime;
-              if (res.merged === undefined) rememberContent(file, docContent);
+              if (res.written === undefined) rememberContent(file, docContent);
               else if (docContent === newContent) {
-                // Merged with an edit made elsewhere: show the result (a tick queued after this one will).
+                // Merged with an edit made elsewhere, or cleaned: show the result (a tick queued after this one will).
                 reloaded = true;
-                await docRenderer.reloadChanged(file, res.merged, true);
+                await docRenderer.reloadChanged(file, res.written, true);
               }
             } else {
               reloaded = true;

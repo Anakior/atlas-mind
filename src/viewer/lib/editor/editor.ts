@@ -339,13 +339,15 @@ export class Editor {
       }
       Editor.writeDraft(file.path, null);
       file.mtime = res.mtime;
-      rememberContent(file, res.merged ?? newContent);
+      rememberContent(file, res.written ?? newContent);
       // Neutralize the live-reload SSE that follows the commit, to avoid a 2nd
       // re-render (flash) on top of the one done when exiting edit mode. Same trick
       // as the checkboxes.
       sse.muteSelfSave(file.path);
       this.exitEditMode();
-      if (res.merged !== undefined) toast(t('docMerged'));
+      const notes = [res.merged && t('docMerged'), res.hiddenRemoved && t('hiddenRemoved', res.hiddenRemoved)];
+
+      if (notes.some(Boolean)) toast(notes.filter(Boolean).join(' '));
     } catch (e) {
       Dialogs.notifyError('err', (e as Error).message);
     } finally {

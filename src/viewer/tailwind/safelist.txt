@@ -505,6 +505,7 @@ cm-bullet
 cm-codeblock
 cm-frontmatter
 cm-h
+cm-hang
 cm-hr
 cm-image
 cm-image-missing
@@ -883,6 +884,7 @@ escapeHtml(line)
 essayer
 est
 et
+even
 ever
 every
 everyone.
@@ -1121,6 +1123,7 @@ here.
 hero
 hi
 hidden
+hiddenRemoved
 hide
 hideDone
 hier
@@ -1345,6 +1348,8 @@ into
 introuvable
 invalide
 invalide.
+invisible
+invisibles
 invite
 invitee
 ira
@@ -1966,6 +1971,7 @@ passwordMismatch
 passwordTooShort
 passwords
 paste
+pasted.
 path
 path:
 payment
@@ -2154,6 +2160,7 @@ remotesLabel
 remove
 removeTagNamed
 removed
+removed:
 removes
 remplace
 remplacer

@@ -214,12 +214,36 @@ test('H11 — a save merged with an edit made meanwhile shows the merged doc', a
 
   await mind(page, { 'docs/c.md': '# C\n\ntext\n' });
   await page.route('**/api/file', (route) =>
-    route.request().method() === 'PUT' ? route.fulfill({ json: { ok: true, mtime: 1781890100, merged } }) : route.fallback());
+    route.request().method() === 'PUT'
+      ? route.fulfill({ json: { ok: true, mtime: 1781890100, written: merged, merged: true } })
+      : route.fallback());
   await editAndSave(page, '# C\n\nmine\n');
 
   await expect(page.locator('#md-editor')).toHaveCount(0);
   await expect(page.locator('.atlas-toast.show')).toBeVisible();
   await expect(page.locator('#content')).toContainText('A line the AI added.');
+});
+
+test('H11b — hidden characters dropped on save: the doc shows what was saved, and says so', async ({ page }) => {
+  const sent: { content?: string }[] = [];
+
+  await mind(page, { 'docs/c.md': '# C\n\ntext\n' });
+  await page.route('**/api/file', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    sent.push(route.request().postDataJSON());
+
+    return route.fulfill({ json: { ok: true, mtime: 1781890100, written: '# C\n\nmine\n', hidden_removed: 2 } });
+  });
+  await editAndSave(page, '# C\n\nmine​​\n');
+
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  await expect(page.locator('.atlas-toast.show')).toContainText('2 invisible characters removed');
+  // The next edit starts from the text saved, so its save does not look like a change made elsewhere.
+  await page.keyboard.press('e');
+  await page.locator('#md-editor .cm-content').waitFor();
+  await page.locator('#btn-save').click();
+  await expect(page.locator('#md-editor')).toHaveCount(0);
+  expect(sent).toHaveLength(1);
 });
 
 test('H12 — an edit made elsewhere while editing says who, and that the save will merge', async ({ page }) => {

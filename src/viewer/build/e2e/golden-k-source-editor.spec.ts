@@ -10,6 +10,7 @@ import { mind, open, sourceText } from './mock-mind';
 //   - the live preview: the doc reads as it will, the edited line shows its marks, a box ticks with
 //     one character, a link opens in a new tab on Ctrl+click and is edited on a plain click; the
 //     frontmatter reads as properties and a table as a table, until a click brings their Markdown.
+//   - a long list item wraps under its text, not under its bullet.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -162,4 +163,36 @@ test('K8 — the frontmatter reads as properties and a table as a table; a click
   await page.locator('#md-editor .cm-properties').click();
   await expect(page.locator('#md-editor .cm-line').nth(1)).toHaveText('tags: [plan, v3]');
   await expect(page.locator('#md-editor .cm-table-block')).toHaveCount(1); // the cursor left the table
+});
+
+test('K9 — a long list item wraps under its text, not under its bullet, on the cursor\'s line too', async ({ page }) => {
+  const long = 'item '.repeat(60).trim();
+
+  await edit(page, { 'docs/k.md': `# K\n\n- ${long}\n\nend` });
+  // The text's first line starts after the bullet; the next ones start at that same place.
+  const lefts = () =>
+    line(page, 2).evaluate((el) => {
+      const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('item'))!;
+      const range = document.createRange();
+      const start = text.textContent!.indexOf('item');
+
+      range.setStart(text, start);
+      range.setEnd(text, start + 1);
+      const first = range.getBoundingClientRect().left;
+
+      range.setStart(text, start);
+      range.setEnd(text, text.textContent!.length);
+      const lines = [...range.getClientRects()];
+
+      return { first, wrapped: lines.length > 1 ? lines[1].left : null, bullet: el.getBoundingClientRect().left };
+    });
+
+  await expect.poll(async () => (await lefts()).wrapped).not.toBeNull();
+  let at = await lefts();
+  expect(at.first - at.bullet).toBeGreaterThan(8);
+  expect(Math.abs(at.wrapped! - at.first)).toBeLessThan(2);
+
+  await line(page, 2).click({ position: { x: 40, y: 5 } }); // its Markdown shows: `- ` instead of the dot
+  await expect(line(page, 2)).toContainText('- item');
+  await expect.poll(async () => { at = await lefts(); return Math.abs(at.wrapped! - at.first); }).toBeLessThan(2);
 });

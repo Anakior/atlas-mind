@@ -917,6 +917,10 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     retry: 'Réessayer',
     docChangedReloaded: 'Ce document a changé entre-temps : voici sa dernière version. Refais ta modification si elle n’y est pas.',
     docMerged: 'Ce document a changé entre-temps : ta modification est fusionnée avec la sienne.',
+    hiddenRemoved: (n) =>
+      n > 1
+        ? n + ' caractères invisibles retirés : du texte caché ne passe pas, même collé.'
+        : 'Un caractère invisible retiré : du texte caché ne passe pas, même collé.',
     inboxActionFailed: 'Ça n’a pas marché : la fiche est revenue dans l’Inbox.',
     deleteTodoNamed: (text) => 'Supprimer « ' + text + ' »',
     editTodo: 'Modifier la tâche',
@@ -1835,6 +1839,10 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     retry: 'Try again',
     docChangedReloaded: 'This document changed in the meantime: here is its latest version. Redo your change if it isn’t there.',
     docMerged: 'This document changed in the meantime: your change is merged with it.',
+    hiddenRemoved: (n) =>
+      n > 1
+        ? n + ' invisible characters removed: hidden text does not get in, even pasted.'
+        : 'One invisible character removed: hidden text does not get in, even pasted.',
     inboxActionFailed: 'That didn’t work: the item is back in the Inbox.',
     deleteTodoNamed: (text) => 'Delete “' + text + '”',
     editTodo: 'Edit the task',

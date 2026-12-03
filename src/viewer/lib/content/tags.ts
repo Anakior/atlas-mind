@@ -158,7 +158,7 @@ export class TagStore {
         return false;
       }
       file.mtime = res.mtime;
-      mergedText = res.merged;
+      mergedText = res.written;
     } catch (err) {
       Dialogs.notifyError('tagSaveFailed', (err as Error).message);
 
@@ -170,7 +170,7 @@ export class TagStore {
     for (const tg of customTags) if (!merged.includes(tg)) merged.push(tg);
     file.tags = merged;
 
-    // The merge brought more than the tags: the whole doc renders again.
+    // The save brought more than the tags (a merge, hidden characters dropped): the whole doc renders again.
     if (mergedText !== undefined) {
       await docRenderer.reloadChanged(file, mergedText, true);
 

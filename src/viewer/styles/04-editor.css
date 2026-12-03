@@ -60,6 +60,9 @@
   #md-editor .cm-link { cursor: text; }
   #md-editor .cm-wikilink { color: #36c5f0; font-weight: 500; background: rgba(54,197,240,0.12); border: 1px solid rgba(54,197,240,0.3); border-radius: 0.3rem; padding: 0.03em 0.4em; }
   #md-editor .cm-bullet { color: rgb(var(--ink-400)); }
+  /* A list item's wrapped lines start under its text (codemirror/hanging-indent.ts measures --hang). */
+  #md-editor .cm-line.cm-hang:not(.cm-quote) { padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); }
+  #md-editor .cm-hang * { text-indent: 0; }
   #md-editor .cm-task { width: .95em; height: .95em; margin: 0 .3em 0 0; vertical-align: -0.1em; accent-color: rgb(var(--accent)); cursor: pointer; }
   #md-editor .cm-image { display: block; max-width: 100%; max-height: 32rem; margin: .5em 0; border-radius: 6px; }
   #md-editor :is(.cm-remote-image, .cm-image-missing) { padding: 0.03em 0.4em; border: 1px dashed currentColor; border-radius: 0.3rem; color: rgb(var(--ink-300)); }
