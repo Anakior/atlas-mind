@@ -39,7 +39,7 @@
   .md-tb-btn:hover { background: rgb(var(--ink-100) / 0.06); color: rgb(var(--ink-100)); }
   /* The edit view fills the screen under the header; the Write/Preview switch is the phone's. */
   .md-edit { height: calc(100vh - 11rem); height: calc(100dvh - 11rem); }
-  .md-modes { display: none; margin-bottom: 0.5rem; }
+  .md-edit .md-modes { display: none; margin-bottom: 0.5rem; } /* beats .nf-seg's grid: a phone thing */
   .md-tb-sep { width: 1px; background: #2a2a32; margin: 3px 4px; }
   /* Single backdrop for ALL overlays/modals — one source of truth so they never
      drift apart (matches the Tasks view: navy tint + 12px blur). */

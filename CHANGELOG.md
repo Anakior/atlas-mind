@@ -8,6 +8,30 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+### Changed
+- **A real editor for your notes.** Editing a doc now uses CodeMirror: the Markdown is lightly
+  coloured (headings, bold, links, code, the frontmatter dimmed), Ctrl+Z / Ctrl+Y undo and redo
+  reliably, Ctrl+F finds and replaces, Enter carries a list or a quote on to the next line, and
+  `[[` offers your docs as you type. The side-by-side preview stays. It loads on your first edit
+  only, so reading costs nothing more.
+- Saving a doc you did not change writes nothing, so a file stays exactly as it was, line endings
+  included. A doc that starts with an invisible byte-order mark (some Windows editors add one)
+  keeps it when saved, and that mark no longer counts as a change made meanwhile.
+- **A save never makes a copy any more.** When a doc changed while you were editing it (your AI,
+  another tab, someone else), Atlas merges both sets of changes. Only when the two touched the same
+  lines does it ask, passage by passage, what to keep: both versions (the default, so nothing is
+  lost), yours or the other. The "(my version)" copy is gone. A ticked box or an added tag merges
+  the same way instead of reloading the doc.
+- While you edit a doc, a banner says when someone writes to it meanwhile, and which AI did, so
+  you know the save will merge. Only the people allowed to read the doc are told.
+
+### Fixed
+- The editor's Write / Preview switch, meant for phones, showed on a computer too.
+- In the light theme, the selected option of a segmented control (New doc, the editor on a phone)
+  was unreadable.
+- The "On this doc" panel could come back over the editor when you started editing a doc right
+  after opening it.
+
 ## [2.12.1] - 2026-12-02
 
 Housekeeping before the 3.0: a security policy, and more of Atlas checked on every change. No

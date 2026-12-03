@@ -127,14 +127,24 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     neverUsed: 'jamais utilisé',
     accessSignedIn: 'par connexion',
     conflictTitle: 'Cette note a changé pendant ton édition',
-    conflictMessage: (name) =>
-      'Ton IA ou quelqu’un d’autre l’a modifiée depuis que tu l’as ouverte. « Garder les deux » enregistre ta version à côté, dans « ' +
-      name +
-      ' », sans rien écraser. Si tu continues l’édition, ton prochain enregistrement remplacera ses modifications.',
-    conflictKeepBoth: 'Garder les deux',
+    editChangedBy: (who) => who + ' vient de modifier cette note. Tes changements seront fusionnés avec les siens à l’enregistrement.',
+    editChangedElsewhere: 'Cette note vient d’être modifiée ailleurs. Tes changements seront fusionnés à l’enregistrement.',
+    yourAi: 'Ton IA',
     conflictKeepEditing: 'Continuer l’édition',
-    conflictSavedAs: (name) => 'Ta version est enregistrée dans « ' + name + ' ».',
-    myVersionSuffix: 'ma version',
+    mergeIntro: (n) =>
+      'Ton IA ou quelqu’un d’autre l’a modifiée depuis que tu l’as ouverte. Le reste est fusionné, mais ' +
+      (n > 1 ? n + ' passages ont été modifiés des deux côtés : choisis ce que tu gardes pour chacun.'
+        : 'un passage a été modifié des deux côtés : choisis ce que tu gardes.'),
+    mergeZone: (i, n) => 'Passage ' + i + ' sur ' + n,
+    mergeAtStart: 'au début de la note',
+    mergeAfter: (line) => 'après « ' + line + ' »',
+    mergeKeepBoth: 'Les deux',
+    mergeKeepMine: 'La tienne',
+    mergeKeepTheirs: 'L’autre',
+    mergeTheirs: 'Enregistrée entre-temps',
+    mergeMine: 'Ta version',
+    mergeRemoved: 'passage supprimé',
+    mergeSave: 'Enregistrer',
     citeFound: 'Pièce trouvée',
     citeAltered: 'Citation retouchée',
     citeMissing: 'Introuvable dans l’Atlas',
@@ -162,6 +172,8 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     docxError: (e) => `Impossible d'afficher ce document Word (${e}). Télécharger :`,
     openFullscreen: 'Ouvrir en plein écran ↗',
     cantLoadDoc: (m) => 'Impossible de charger le document: ' + m,
+    cantLoadEditor: (m) => "Impossible de charger l'éditeur : " + m,
+    editorLabel: 'Texte du document',
     fileModeNoEdit: 'Édition indisponible en mode hors-ligne',
     // Tags
     folderTagTitle: 'Tag de dossier (toujours présent)',
@@ -908,6 +920,7 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     loadFailed: 'Impossible de charger pour le moment.',
     retry: 'Réessayer',
     docChangedReloaded: 'Ce document a changé entre-temps : voici sa dernière version. Refais ta modification si elle n’y est pas.',
+    docMerged: 'Ce document a changé entre-temps : ta modification est fusionnée avec la sienne.',
     inboxActionFailed: 'Ça n’a pas marché : la fiche est revenue dans l’Inbox.',
     deleteTodoNamed: (text) => 'Supprimer « ' + text + ' »',
     editTodo: 'Modifier la tâche',
@@ -1044,14 +1057,24 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     neverUsed: 'never used',
     accessSignedIn: 'signed in',
     conflictTitle: 'This note changed while you were editing',
-    conflictMessage: (name) =>
-      'Your AI or someone else edited it since you opened it. “Keep both” saves your version next to it, as “' +
-      name +
-      '”, without overwriting anything. If you keep editing, your next save replaces their changes.',
-    conflictKeepBoth: 'Keep both',
+    editChangedBy: (who) => who + ' just edited this note. Your changes will be merged with theirs when you save.',
+    editChangedElsewhere: 'This note was just edited elsewhere. Your changes will be merged when you save.',
+    yourAi: 'Your AI',
     conflictKeepEditing: 'Keep editing',
-    conflictSavedAs: (name) => 'Your version was saved as “' + name + '”.',
-    myVersionSuffix: 'my version',
+    mergeIntro: (n) =>
+      'Your AI or someone else edited it since you opened it. The rest is merged, but ' +
+      (n > 1 ? n + ' passages were changed on both sides: choose what to keep for each.'
+        : 'one passage was changed on both sides: choose what to keep.'),
+    mergeZone: (i, n) => 'Passage ' + i + ' of ' + n,
+    mergeAtStart: 'at the start of the note',
+    mergeAfter: (line) => 'after “' + line + '”',
+    mergeKeepBoth: 'Both',
+    mergeKeepMine: 'Yours',
+    mergeKeepTheirs: 'The other',
+    mergeTheirs: 'Saved in the meantime',
+    mergeMine: 'Your version',
+    mergeRemoved: 'passage removed',
+    mergeSave: 'Save',
     citeFound: 'Source found',
     citeAltered: 'Altered quote',
     citeMissing: 'Not in the Atlas',
@@ -1078,6 +1101,8 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     docxError: (e) => `Can't display this Word document (${e}). Download:`,
     openFullscreen: 'Open full screen ↗',
     cantLoadDoc: (m) => 'Could not load the document: ' + m,
+    cantLoadEditor: (m) => 'Could not load the editor: ' + m,
+    editorLabel: 'Document text',
     fileModeNoEdit: 'Editing unavailable in offline mode',
     // Tags
     folderTagTitle: 'Folder tag (always present)',
@@ -1817,6 +1842,7 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     loadFailed: 'Couldn’t load this right now.',
     retry: 'Try again',
     docChangedReloaded: 'This document changed in the meantime: here is its latest version. Redo your change if it isn’t there.',
+    docMerged: 'This document changed in the meantime: your change is merged with it.',
     inboxActionFailed: 'That didn’t work: the item is back in the Inbox.',
     deleteTodoNamed: (text) => 'Delete “' + text + '”',
     editTodo: 'Edit the task',
@@ -1836,6 +1862,34 @@ export const STRINGS: Record<'fr' | 'en', Record<string, I18nValue>> = {
     actVerb_node_remove: 'removed the node',
     actEggLine: (i) => ['✨ you found the heart of the mind', '🪐 Atlas holds up the sky… and your mess', '☄️ supernova!', '🌟 make a wish', '🔭 keep exploring'][i % 5],
   },
+};
+
+// The source editor's own strings (CodeMirror's search panel, its announcements), keyed by its
+// English phrase, which is also what it shows when a language has none.
+export const CM_PHRASES: Record<'fr' | 'en', Record<string, string>> = {
+  fr: {
+    Find: 'Rechercher',
+    Replace: 'Remplacer',
+    next: 'suivant',
+    previous: 'précédent',
+    all: 'tout',
+    'match case': 'respecter la casse',
+    regexp: 'expression régulière',
+    'by word': 'mot entier',
+    replace: 'remplacer',
+    'replace all': 'tout remplacer',
+    close: 'fermer',
+    'current match': 'occurrence courante',
+    'on line': 'à la ligne',
+    'replaced $ matches': '$ occurrences remplacées',
+    'replaced match on line $': 'occurrence remplacée à la ligne $',
+    'Go to line': 'Aller à la ligne',
+    go: 'aller',
+    Completions: 'Suggestions',
+    'Selection deleted': 'Sélection supprimée',
+    'Control character': 'Caractère de contrôle',
+  },
+  en: {},
 };
 
 export function t(key: string, ...args: unknown[]): string {

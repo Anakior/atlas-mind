@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 import server as _s
 import store
-from server.pure import docs, export, quotes
+from server.pure import docs, export, merge3, quotes
 from server.pure.docs import move_file
 from server.pure.queries import _touched_visible
 from server.pure.uploads import clean_path
@@ -25,7 +25,9 @@ from server.render import share_page
 
 def file_put(handler):
     """PUT /api/file — write a .md/.html doc (CSRF enforced at the verb level in
-    do_PUT, per-document rights below). 409 when `base_content` no longer matches."""
+    do_PUT, per-document rights below). When `base_content` no longer matches, the edit
+    is merged with what was saved meanwhile (`merged` in the answer), or 409 with the
+    passages both sides changed."""
     data = handler._read_json()
     rel = (data.get("path") or "").strip()
     content = data.get("content", "")
@@ -61,15 +63,29 @@ def file_put(handler):
         elif not _s.can_create(rel, ctx):
             handler._send_json(403, {"error": "insufficient permission to create at this location"})
             return
-    # The editor sends the text it started from: if the doc moved on meanwhile (an AI
-    # edit, another tab), refuse rather than silently overwrite it. read_text already
-    # turns CRLF into LF, the browser's copy may not have.
+    # Every whole-doc write sends the text it started from: if the doc moved on meanwhile
+    # (an AI edit, another tab), merge rather than overwrite, and refuse when both sides
+    # changed the same lines. read_text already turns CRLF into LF, the browser's copy may not.
     base = data.get("base_content")
-    if existed and isinstance(base, str):
+    merged = None
+    bom = ""
+    if existed:
         current = target.read_text(encoding="utf-8")
-        if base.replace("\r\n", "\n") != current:
-            handler._send_json(409, {"error": "changed since it was opened", "current": current})
-            return
+        # The browser never sees a BOM (fetch drops it): compared without it, given back on write.
+        if current.startswith("﻿"):
+            bom, current = "﻿", current[1:]
+    if existed and isinstance(base, str):
+        base = base.replace("\r\n", "\n")
+        if base != current:
+            chunks = merge3.merge(base, content.replace("\r\n", "\n"), current)
+            merged = merge3.text(chunks)
+            if merged is None:
+                handler._send_json(409, {"error": "changed since it was opened",
+                                         "current": current, "chunks": chunks})
+                return
+            content = merged
+    if bom and not content.startswith(bom):
+        content = bom + content
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8", newline="\n")
     if not existed and ctx.primary:  # new doc → stamp creator + default visibility
@@ -90,7 +106,10 @@ def file_put(handler):
     else:
         subject = f"edited: {target.stem}"
     _s.commit_change(ctx, subject, target)
-    handler._send_json(200, {"ok": True, "mtime": int(target.stat().st_mtime)})
+    answer = {"ok": True, "mtime": int(target.stat().st_mtime)}
+    if merged is not None:
+        answer["merged"] = merged
+    handler._send_json(200, answer)
 
 
 def _annotate_vis(node, store, principals=None):

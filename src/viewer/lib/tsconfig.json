@@ -18,5 +18,6 @@
     "types": [],
     "isolatedModules": false
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  "exclude": ["editor/codemirror/**"]
 }

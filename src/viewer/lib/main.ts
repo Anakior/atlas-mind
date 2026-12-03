@@ -42,7 +42,7 @@ import './content/frames';
 import './content/tags';
 import './content/doc-links';
 import './content/tag-browse';
-import './editor/wikilink-autocomplete';
+import './editor/wikilinks';
 import './editor/editor';
 import './editor/search';
 import './home/home-view';

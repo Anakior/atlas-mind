@@ -65,6 +65,9 @@ export class KeyboardRouter {
       return;
     }
 
+    // A key the focused component already took (the editor's Ctrl+B, its find-next on Ctrl+G).
+    if (e.defaultPrevented) return;
+
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
       e.preventDefault();
       mindGraph.open();
@@ -74,7 +77,7 @@ export class KeyboardRouter {
 
     const active = document.activeElement;
 
-    if (active && ['INPUT', 'TEXTAREA'].includes(active.tagName)) {
+    if (active?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) {
       if (e.key === 'Escape' && active === searchEl) {
         (searchEl as HTMLInputElement).value = '';
         searchEl.dispatchEvent(new Event('input'));

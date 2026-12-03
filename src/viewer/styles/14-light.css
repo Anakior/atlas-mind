@@ -65,6 +65,7 @@
 :root[data-theme="light"] .nf-seg { background: rgb(var(--line) / .05); }
 :root[data-theme="light"] .nf-seg-btn { color: rgb(var(--ink-400)); }
 :root[data-theme="light"] .nf-seg-btn:hover { color: rgb(var(--ink-100)); }
+:root[data-theme="light"] .nf-seg-btn.active { color: #fff; }
 :root[data-theme="light"] #sidebar-backdrop { background: rgba(30, 25, 10, .3); }
 :root[data-theme="light"] .pill-banner { box-shadow: 0 12px 34px -12px rgba(30, 25, 10, .3); }
 :root[data-theme="light"] .pill-banner svg,

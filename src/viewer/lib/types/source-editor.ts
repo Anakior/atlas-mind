@@ -1,0 +1,26 @@
+// The source editor the doc editor drives: CodeMirror 6, built apart into vendor/codemirror.min.js
+// (lib/editor/codemirror/) and loaded on the first edit. It knows nothing of the viewer: the Editor
+// hands it the text, the [[wikilink]] candidates, the toolbar's shortcuts and the UI strings.
+interface SourceEditor {
+  text(): string;
+  setText(text: string): void;
+  focus(): void;
+  // The toolbar's edits, on every selection: wrap it (or a placeholder) and select what is inside,
+  // put a prefix at the start of each line it covers, or replace it.
+  wrap(before: string, after: string, placeholder: string): void;
+  lineStart(prefix: string): void;
+  insert(text: string): void;
+  destroy(): void;
+}
+
+interface SourceEditorOptions {
+  doc: string;
+  label: string;
+  onChange(): void;
+  // The docs to offer after `[[`, best first; `target` is what goes between the brackets.
+  wikilinks(query: string): { label: string; detail: string; target: string }[];
+  // CodeMirror key names ("Mod-b") → the toolbar action they run.
+  keys: Record<string, () => void>;
+  // CodeMirror's own UI strings (the search panel…), translated.
+  phrases: Record<string, string>;
+}

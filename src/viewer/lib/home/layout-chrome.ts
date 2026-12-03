@@ -1,4 +1,4 @@
-import { currentFile, tocHasLinks, tocHasNotes } from '../core/state';
+import { currentFile, editMode, tocHasLinks, tocHasNotes } from '../core/state';
 import { tocPanel, tocList, treeEl } from '../core/dom-refs';
 import { t } from '../core/i18n';
 
@@ -64,7 +64,8 @@ export class LayoutChrome {
   }
 
   applyToc(): void {
-    if (!currentFile) {
+    // Nothing beside the editor: the doc's links and notes can arrive after the edit began.
+    if (!currentFile || editMode) {
       tocPanel.classList.add('hidden');
       tocPanel.classList.remove('flex');
       tocShow.classList.add('hidden');

@@ -10,6 +10,7 @@ import { IS_OFFLINE_BUILD, EMBED_CONTENT, docPath, docUrl, url } from '../core/d
 import { escapeHtml } from '../core/utils';
 import { t } from '../core/i18n';
 import { requestError } from '../core/net';
+import { loadScript } from '../core/load-script';
 import { contentEl, btnEdit, btnSave, btnCancel, tocList, tocLinks, tocNotes, tocPanel } from '../core/dom-refs';
 import { currentView } from '../core/state';
 import { tocShow } from '../home/layout-chrome';
@@ -25,9 +26,6 @@ export class Frames {
   private static readonly MAMMOTH_URL = url('/vendor/mammoth.min.js');
   // Past this many characters a .json is shown unhighlighted: hljs would freeze the tab.
   private static readonly JSON_HIGHLIGHT_MAX = 512 * 1024;
-
-  // In-flight loads of lazy vendor scripts, cached by URL so a second .docx reuses the first load.
-  private scriptCache = new Map<string, Promise<void>>();
 
   // .html doc (slide deck, dashboard…) rendered as-is in a sandboxed iframe: allow-scripts runs its
   // JS in an opaque origin (no access to the viewer's DOM/cookies), allow=fullscreen enables
@@ -67,7 +65,7 @@ export class Frames {
     contentEl.innerHTML = renderSkeleton(file);
 
     try {
-      await this.loadScript(Frames.MAMMOTH_URL, () => !!window.mammoth);
+      await loadScript(Frames.MAMMOTH_URL, () => !!window.mammoth);
 
       const res = await fetch(this.fetchPath(file), { cache: 'no-cache' });
 
@@ -229,33 +227,6 @@ export class Frames {
 
   private frameUrl(file: FileNode): string {
     return url(this.fetchPath(file));
-  }
-
-  // Load a vendor <script> once, cached by URL; resolve when onload fires AND ready() confirms the
-  // global it defines is present (a 200 that isn't the expected script still rejects). A failed load
-  // is evicted so a later open can retry.
-  private loadScript(url: string, ready: () => boolean): Promise<void> {
-    if (ready()) return Promise.resolve();
-
-    const cached = this.scriptCache.get(url);
-
-    if (cached) return cached;
-
-    const p = new Promise<void>((resolve, reject) => {
-      const s = document.createElement('script');
-
-      s.src = url;
-      s.onload = () => (ready() ? resolve() : reject(new Error(url)));
-      s.onerror = () => {
-        this.scriptCache.delete(url);
-        reject(new Error(url + ' load failed'));
-      };
-      document.head.appendChild(s);
-    });
-
-    this.scriptCache.set(url, p);
-
-    return p;
   }
 }
 

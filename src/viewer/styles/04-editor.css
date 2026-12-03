@@ -25,5 +25,57 @@
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-title, .skeleton-h2, .skeleton-code { animation: none; }
   }
-  #md-editor { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.65; tab-size: 2; -moz-tab-size: 2; }
-  #md-editor::selection { background: rgb(var(--accent) / 0.35); }
+  /* The source editor (CodeMirror, lib/editor/codemirror/): the theme's tokens over its own base theme
+     (the id outweighs its generated classes), the Markdown marks quieter than the text they frame. */
+  #md-editor { display: flex; min-height: 0; }
+  #md-editor .cm-editor { flex: 1; min-width: 0; height: 100%; background: transparent; color: rgb(var(--ink-100)); }
+  #md-editor .cm-editor.cm-focused { outline: none; }
+  #md-editor .cm-scroller { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.65; }
+  #md-editor .cm-content { padding: 20px 0; caret-color: rgb(var(--accent)); }
+  #md-editor .cm-line { padding: 0 20px; }
+  #md-editor .cm-cursor { border-left: 2px solid rgb(var(--accent)); }
+  #md-editor .cm-selectionBackground { background: rgb(var(--accent) / .3); }
+  #md-editor .md-h { font-weight: 700; }
+  #md-editor .md-strong { font-weight: 700; }
+  #md-editor .md-em, #md-editor .md-quote { font-style: italic; }
+  #md-editor .md-strike { text-decoration: line-through; }
+  #md-editor .md-link { color: rgb(var(--accent)); }
+  #md-editor .md-code { color: rgb(var(--teal)); }
+  #md-editor .md-quote { color: rgb(var(--ink-300)); }
+  #md-editor .md-mark { color: rgb(var(--ink-400)); }
+  #md-editor .md-atom { color: rgb(var(--accent)); }
+  #md-editor .cm-panels { background: rgb(var(--navy-800)); color: rgb(var(--ink-200)); }
+  #md-editor .cm-panels-top { border-bottom: 1px solid rgb(var(--line) / .1); }
+  #md-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 32px 8px 12px; font-family: 'Manrope', system-ui, sans-serif; font-size: 12px; }
+  #md-editor .cm-search br { display: none; }
+  #md-editor .cm-search label { display: inline-flex; align-items: center; gap: 4px; color: rgb(var(--ink-300)); }
+  #md-editor .cm-textfield { margin: 0; padding: 4px 8px; border: 1px solid rgb(var(--line) / .14); border-radius: 6px; background: rgb(var(--navy-900)); color: rgb(var(--ink-100)); font-size: 12px; }
+  #md-editor .cm-textfield:focus { outline: none; border-color: rgb(var(--accent) / .6); }
+  #md-editor .cm-button { margin: 0; padding: 4px 9px; border: 1px solid rgb(var(--line) / .1); border-radius: 6px; background: rgb(var(--ink-100) / .05); color: rgb(var(--ink-200)); font-size: 12px; }
+  #md-editor .cm-button:hover { background: rgb(var(--ink-100) / .1); color: rgb(var(--ink-100)); }
+  #md-editor .cm-search [name="close"] { top: 8px; right: 10px; color: rgb(var(--ink-400)); font-size: 16px; }
+  #md-editor .cm-searchMatch { background: rgb(var(--accent) / .16); outline: 1px solid rgb(var(--accent) / .45); }
+  #md-editor .cm-searchMatch-selected, #md-editor .cm-searchMatch-selected * { background: rgb(var(--accent) / .4); }
+  #md-editor .cm-tooltip { border: 1px solid rgb(var(--line) / .12); border-radius: 8px; background: rgb(var(--navy-800)); box-shadow: var(--float-shadow); overflow: hidden; }
+  #md-editor .cm-tooltip-autocomplete > ul { max-width: min(28rem, 90vw); max-height: 16rem; font-family: 'Manrope', system-ui, sans-serif; font-size: 13px; }
+  #md-editor .cm-tooltip-autocomplete > ul > li { display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; color: rgb(var(--ink-200)); }
+  #md-editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: rgb(var(--accent) / .18); color: rgb(var(--ink-100)); }
+  #md-editor .cm-completionLabel { white-space: nowrap; }
+  #md-editor .cm-completionDetail { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 11px; color: rgb(var(--ink-400)); }
+  /* A save conflict (lib/editor/merge-dialog.ts): each passage both sides changed, the two versions
+     under its choice, the one left out dimmed. */
+  .merge-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42rem; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; padding: 20px; }
+  .merge-zones { overflow-y: auto; margin: 14px -4px 16px; padding: 0 4px; display: flex; flex-direction: column; gap: 12px; }
+  .merge-zone { border: 1px solid rgb(var(--line) / .1); border-radius: 10px; padding: 10px 12px 12px; }
+  .merge-zone-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-size: 12px; color: rgb(var(--ink-400)); }
+  .merge-zone-head > span { flex: 1 1 14rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .merge-zone .nf-seg { grid-template-columns: repeat(3, auto); flex-shrink: 0; }
+  .merge-zone .nf-seg-btn { padding: 5px 10px; font-size: 12px; }
+  .merge-side { margin-top: 8px; border: 1px solid rgb(var(--line) / .1); border-radius: 8px; transition: opacity .12s; }
+  .merge-side.dropped { opacity: .4; }
+  .merge-side-label { display: block; padding: 6px 10px 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgb(var(--ink-400)); }
+  .merge-side pre { margin: 0; padding: 4px 10px 8px; max-height: 14rem; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 'JetBrains Mono', ui-monospace, monospace; color: rgb(var(--ink-200)); }
+  .merge-side pre.empty { font-family: inherit; font-style: italic; color: rgb(var(--ink-400)); }
+  .merge-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  /* The doc open in the editor was just written elsewhere (editor.ts noticeChange). */
+  .md-changed { margin-bottom: 8px; padding: 8px 12px; border: 1px solid rgb(var(--ai) / .35); border-radius: 8px; background: rgb(var(--ai) / .1); color: rgb(var(--ink-200)); font-size: 13px; line-height: 1.5; }

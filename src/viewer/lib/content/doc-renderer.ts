@@ -205,11 +205,11 @@ export class DocRenderer {
     main.scrollTop = top;
   }
 
-  // A write was refused because the doc changed since it was shown (an AI edit, another device):
-  // show its current text and say so, rather than write over it.
-  async reloadChanged(file: FileNode, current: string): Promise<void> {
+  // The doc changed since it was shown (an AI edit, another device): show its current text and say
+  // so. The write was refused (it touched the same lines), or merged with what came in (`merged`).
+  async reloadChanged(file: FileNode, current: string, merged = false): Promise<void> {
     rememberContent(file, current);
-    toast(t('docChangedReloaded'));
+    toast(t(merged ? 'docMerged' : 'docChangedReloaded'));
     if (currentFile && currentFile.path === file.path) await this.rerender(file);
   }
 }

@@ -149,6 +149,7 @@ administrateur
 administrator
 adresse
 afficher
+after
 afterSanitizeAttributes
 afterbegin
 again
@@ -160,11 +161,13 @@ ago
 ai
 aider
 ailleurs
+ailleurs.
 ajoute
 ajouter
 ajouter,
 alert
 all
+aller
 allow-scripts
 allowed
 allows
@@ -185,7 +188,6 @@ another
 answer
 any
 anyone.
-anything.
 apart
 app
 app).
@@ -247,6 +249,7 @@ atlas-mind
 atlas-toast
 atlas:appearance
 atlas:doc-rendered
+atlas:doc-written
 atlas:edit-enter
 atlas:healthTab
 atlas:home
@@ -323,7 +326,6 @@ bg-navy-800
 bg-navy-800/95
 bg-navy-900
 bg-rose-500/80
-bg-transparent
 bien
 bkDone
 bkErr_
@@ -351,10 +353,6 @@ border-navy-500
 border-navy-600
 border-r
 border-t
-borderBottomWidth
-borderLeftWidth
-borderRightWidth
-borderTopWidth
 borrows
 both
 bottom
@@ -362,7 +360,6 @@ bougent
 bouton
 boutons,
 box
-boxSizing
 branche.
 branchement
 brand
@@ -411,6 +408,7 @@ can.
 cancel
 cannot
 cantLoadDoc
+cantLoadEditor
 canvas
 cappedSuffix
 capture
@@ -421,6 +419,8 @@ card,
 caret
 carries
 carry
+case
+casse
 cc
 cdnFailMiniSearch
 ce
@@ -437,6 +437,7 @@ cesseront
 cet
 cette
 chacun
+chacun.
 change
 change,
 changed
@@ -446,9 +447,9 @@ changements
 changent
 changer
 changes
-changes.
 changing
 chaque
+character
 characters
 characters.
 chargement
@@ -507,7 +508,6 @@ code)
 code.
 code:
 code_required
-codeblock
 codes
 codesLeft
 codesMake
@@ -556,10 +556,7 @@ confirm-ok
 confirm-title
 confirmed
 conflict
-conflictKeepBoth
 conflictKeepEditing
-conflictMessage
-conflictSavedAs
 conflictTitle
 connaissance
 connectTitle
@@ -586,7 +583,6 @@ contentCache).
 contenu
 contient
 continue
-continues
 contradiction
 contradictions
 contradictions.
@@ -618,6 +614,7 @@ count
 coup
 coup.
 courant
+courante
 cours
 create
 created
@@ -726,6 +723,7 @@ discardConfirm
 discardMessage
 discardTitle
 discussed
+dispatch
 display
 display:none
 disponible.
@@ -747,6 +745,7 @@ docChangedReloaded
 docCreated
 docDeleted
 docLabelAt(read.path),
+docMerged
 docMoved
 docNamePlaceholder
 docRenamed
@@ -792,13 +791,17 @@ dropInto
 dropIntoNote
 dropMoveInto
 dropRoot
+dropped
 du
 duration
 e.count
 e.g.
 each
+each.
 ease,
 edit
+editChangedBy
+editChangedElsewhere
 editPreview
 editTodo
 editWrite
@@ -807,8 +810,9 @@ edited
 edited).
 edited:
 editing
-editing,
 editor
+editor:
+editorLabel
 ee
 either
 el
@@ -816,6 +820,7 @@ elle
 elles
 else
 elsewhere
+elsewhere.
 email
 email,
 emails)
@@ -832,11 +837,8 @@ en-US
 enable
 enabled.
 encore
-end
 ended
 ended:
-enregistre
-enregistrement
 enroll
 ensuite
 entier
@@ -881,6 +883,7 @@ expiresAt
 expiresShort
 expiry
 exploring
+expression
 f:
 facteurs
 failed
@@ -902,6 +905,7 @@ fenced-code
 fences
 ferait
 ferment
+fermer
 fetch
 few
 ff
@@ -982,10 +986,6 @@ font-medium
 font-mono
 font-sans
 font-semibold
-fontFamily
-fontSize
-fontStyle
-fontWeight
 foot,
 for
 for..in
@@ -1015,6 +1015,7 @@ gap-3
 garde
 garde-les
 garder
+gardes
 gardes.
 gauche.
 gave
@@ -1077,8 +1078,6 @@ groups
 guide-equipe
 h-3
 h-4
-h1
-h2
 h2,
 h3
 has
@@ -1166,7 +1165,6 @@ hover:text-ink-200
 hover:text-rose-300
 hover:text-rose-400
 hover:underline
-hr
 href
 hsl(
 hsla(
@@ -1425,7 +1423,6 @@ les
 less
 let
 lets
-letterSpacing
 leur
 leurs
 level
@@ -1451,7 +1448,6 @@ like
 like.
 line
 line-through
-lineHeight
 lines
 lines:
 lines[i].length
@@ -1506,7 +1502,6 @@ m14.74
 m16.862
 m19.5
 m4.5
-ma
 made
 made.
 made.token
@@ -1530,10 +1525,12 @@ marchent
 mark
 mark.kb-annot
 mark.kb-annot.kb-annot-active
+markdown
 marked
 marker,
 masquer
 mass
+match
 match.
 matches
 matters.
@@ -1556,13 +1553,25 @@ mcp
 mcp-remote
 mcpServers
 md
+md-atom
+md-changed
+md-code
+md-divider
 md-edit
 md-editor
+md-em
+md-h
+md-link
+md-mark
 md-modes
 md-preview
+md-quote
 md-split
+md-strike
+md-strong
 me
 me:
+meantime
 meantime:
 medium
 members
@@ -1571,6 +1580,30 @@ mental,
 mentaux
 menu
 menus
+merge-actions
+merge-backdrop
+merge-cancel
+merge-card
+merge-save
+merge-side
+merge-side-label
+merge-title
+merge-zone
+merge-zone-head
+merge-zones
+mergeAfter
+mergeAtStart
+mergeIntro
+mergeKeepBoth
+mergeKeepMine
+mergeKeepTheirs
+mergeMine
+mergeRemoved
+mergeSave
+mergeTheirs
+mergeZone
+merged
+merged,
 mes
 mess
 message
@@ -1602,9 +1635,9 @@ modif
 modification
 modification,
 modifications
-modifications.
 modified
 modifiedAgo
+modifier
 moi
 moins
 mois
@@ -1646,7 +1679,6 @@ must
 mutate
 mx-auto
 my
-myVersionSuffix
 n)
 n,
 nCleared
@@ -1711,6 +1743,7 @@ next
 nf-card
 nf-home
 nf-seg
+nf-seg-btn
 ni
 no
 no-cache
@@ -1749,6 +1782,7 @@ notFoundTitle
 notation:
 note
 note(s)
+note.
 note:
 notePlaceholder
 noteSaveFailed
@@ -1757,7 +1791,6 @@ noter
 notes
 notes/projects
 notes/projets
-notes/x
 notes/x.md
 notes:
 notesBadge
@@ -1779,6 +1812,8 @@ number
 number,
 numeric
 object
+occurrence
+occurrences
 of
 off
 offline
@@ -1806,6 +1841,7 @@ ones,
 online
 only
 only:
+ont
 onto
 opacity-0
 open
@@ -1843,7 +1879,6 @@ ouvrir
 over
 overflow-hidden
 overflow-y-auto
-overwriting
 own
 own.
 owner
@@ -1852,11 +1887,6 @@ owner:
 p-2
 p-2.5
 p-3
-p-5
-paddingBottom
-paddingLeft
-paddingRight
-paddingTop
 page
 page.
 pages,
@@ -1888,6 +1918,7 @@ pas,
 pas.
 passage
 passage:
+passages
 passe
 passe,
 passe.
@@ -1982,7 +2013,6 @@ previewOfflineHint
 pris
 private
 problem
-prochain
 proches.
 profile
 profileSaved
@@ -2097,6 +2127,7 @@ removeTagNamed
 removed
 removes
 remplace
+remplacer
 remplacera
 remplis.
 rename
@@ -2163,7 +2194,8 @@ reset-pw-submit
 reset-pw-success
 reset-pw-toggle
 resize
-resize-none
+respecter
+rest
 restart
 restart,
 restart.
@@ -2257,9 +2289,9 @@ sans-serif
 sauvegarde
 sauvegarde.
 save
+save.
 saveBtn
 saved
-saves
 saving
 say
 says:
@@ -2277,6 +2309,7 @@ secours
 secours)
 secrets
 secrets:
+section
 security
 security-logout-all
 security-totp-disable
@@ -2432,7 +2465,6 @@ seulement
 several
 shadow-2xl
 shadow-black/70
-shadow-xl
 share
 share-backdrop
 share-cancel
@@ -2497,6 +2529,9 @@ sidebar-open
 sidebar-show-inline
 sidebar-toggle
 sides.
+sides:
+sienne.
+siens
 sign
 sign-in
 signal.
@@ -2547,16 +2582,15 @@ statsLine
 status
 stay
 stays
-stem
 stepCodesTitle
 stepGithubTitle
 steps
 still
 stop
 stops
-strike
 string
 string,
+strings
 structured
 style
 sub
@@ -2567,6 +2601,7 @@ subscribe
 subscriptions.
 subtle-border
 suffix
+suivant
 suivre
 sujet
 sujet.
@@ -2596,7 +2631,6 @@ system-ui,
 t:
 ta
 tab
-tabSize
 table
 tableau.
 tag
@@ -2620,6 +2654,7 @@ takes
 taking
 tape
 tard.
+target
 targeting
 task
 tasks
@@ -2694,8 +2729,6 @@ text-sm
 text-white
 text-xs
 text/plain
-textIndent
-textTransform
 textarea
 textarea,
 textarea:not([disabled]),
@@ -2704,6 +2737,7 @@ than
 that
 the
 their
+theirs
 them
 them,
 then
@@ -2736,7 +2770,6 @@ toc-list
 toc-notes
 toc-panel
 toc-show
-todo
 todo-body
 todo-bubble-count
 todo-chevron
@@ -2880,6 +2913,7 @@ undone.
 une
 une.
 unique
+unknown
 unpin
 unreachable
 unreadable
@@ -2919,7 +2953,6 @@ values
 var
 vers
 version
-version).md
 version,
 version.
 version:
@@ -2954,7 +2987,6 @@ vs
 w-28
 w-4
 w-64
-w-80
 w-full
 w-px
 wait
@@ -2981,16 +3013,14 @@ white-space:nowrap
 whitespace-nowrap
 whole
 whole.
-width
 wikilink
+wikilinks
 will
 window.X
 window.frames
 wish
 with
-without
-wl-autocomplete
-wordSpacing
+word
 words
 words)
 words,
@@ -3017,6 +3047,7 @@ you.
 your
 your-account/atlas-notes
 your-account/name.
+yourAi
 yours
 yours:
 yourself

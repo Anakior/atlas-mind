@@ -43,10 +43,11 @@ export function setEditMode(v: boolean): void {
   editMode = v;
 }
 
-export let editTextarea: HTMLTextAreaElement | null = null;
+// The open edit session's source editor (CodeMirror), null outside one.
+export let sourceEditor: SourceEditor | null = null;
 
-export function setEditTextarea(v: HTMLTextAreaElement | null): void {
-  editTextarea = v;
+export function setSourceEditor(v: SourceEditor | null): void {
+  sourceEditor = v;
 }
 
 // File counters for the stats line, populated by index() in tree.ts.

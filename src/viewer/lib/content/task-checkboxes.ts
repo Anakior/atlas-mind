@@ -26,7 +26,7 @@ export class TaskCheckboxes {
     if (!boxes.length) return;
     let docContent = fullContent;
     let queue: Promise<unknown> = Promise.resolve();
-    let reloaded = false; // a conflict reloaded the doc: the toggles still queued are moot
+    let reloaded = false; // the doc was reloaded (a conflict, a merge): the toggles still queued are moot
 
     boxes.forEach((box, index) => {
       box.disabled = false;
@@ -70,7 +70,12 @@ export class TaskCheckboxes {
 
             if (res.ok) {
               file.mtime = res.mtime;
-              rememberContent(file, docContent);
+              if (res.merged === undefined) rememberContent(file, docContent);
+              else if (docContent === newContent) {
+                // Merged with an edit made elsewhere: show the result (a tick queued after this one will).
+                reloaded = true;
+                await docRenderer.reloadChanged(file, res.merged, true);
+              }
             } else {
               reloaded = true;
               await docRenderer.reloadChanged(file, res.current);
