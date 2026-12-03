@@ -13,6 +13,7 @@ import { layoutChrome } from '../home/layout-chrome';
 import { editor } from '../editor/editor';
 import { search } from '../editor/search';
 import { docRenderer } from '../content/doc-renderer';
+import { docPanel } from '../content/doc-panel';
 import { mindGraph } from './graph-boot';
 
 export class CommandPalette {
@@ -56,7 +57,7 @@ export class CommandPalette {
         action: () => homeView.goHome(),
       },
       { kind: 'action', label: t('actSidebar'), hint: 'Ctrl+B', icon: 'sidebar', action: () => layoutChrome.toggleSidebar() },
-      { kind: 'action', label: t('actToc'), hint: 'Ctrl+J', icon: 'toc', action: () => layoutChrome.toggleToc() },
+      { kind: 'action', label: t('actToc'), hint: 'Ctrl+J', icon: 'toc', action: () => docPanel.toggle() },
       {
         kind: 'action',
         label: t('actEdit'),

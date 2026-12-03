@@ -2,11 +2,11 @@
 // marked config + the wikilink path maps live in content-tree.ts; this class adds the wikilink inline
 // extension and the render behaviour. The task-checkbox source toggle lives in task-markers.ts.
 
-import { escapeHtml } from '../core/utils';
+import { escapeHtml, slugify } from '../core/utils';
 import { BASE } from '../core/data-csrf';
 import { t } from '../core/i18n';
 import { wlMaps, WL_TARGET_EXTS } from './content-tree';
-import { REMOTE_URL, sanitizeHtml } from './sanitize';
+import { DOC_ID_PREFIX, REMOTE_URL, sanitizeHtml } from './sanitize';
 
 export class Markdown {
   // The doc being rendered: a relative image or link in it points beside it, as on GitHub.
@@ -14,8 +14,12 @@ export class Markdown {
   // Rendering the editor's live preview: no language guessing for an unlabelled code block (hljs
   // tries them all, ~190 ms for 300 lines, on every pause of the typing).
   private live = false;
+  // The outline renderDoc collects; null for any other render, whose headings get no id.
+  private outline: OutlineItem[] | null = null;
 
   constructor() {
+    const self = this;
+
     marked.use({
       extensions: [this.wikilinkExtension()],
       walkTokens: (token: { type: string; href?: string }) => {
@@ -48,8 +52,27 @@ export class Markdown {
 
           return '<a class="remote-image" href="' + escapeHtml(href) + '">' + escapeHtml(t('remoteImage', text || href)) + '</a>';
         },
+        // A function, not an arrow: marked hands its parser in `this`.
+        heading(this: { parser: { parseInline(tokens: unknown[]): string } }, { tokens, depth }: { tokens: unknown[]; depth: number }) {
+          if (!self.outline || (depth !== 2 && depth !== 3)) return false;
+
+          return self.heading(this.parser.parseInline(tokens), depth as 2 | 3);
+        },
       },
     });
+  }
+
+  // An h2/h3 of the doc: its id (unique in the doc, prefixed by the sanitizer as the page needs) and
+  // its place in the outline.
+  private heading(html: string, depth: 2 | 3): string {
+    const text = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+    const base = slugify(text);
+    let slug = base;
+
+    for (let n = 2; this.outline!.some((item) => item.id === DOC_ID_PREFIX + slug); n++) slug = base + '-' + n;
+    this.outline!.push({ level: depth, text, id: DOC_ID_PREFIX + slug });
+
+    return '<h' + depth + ' id="' + slug + '">' + html + '</h' + depth + '>\n';
   }
 
   // marked leaves raw HTML intact — a doc with <script>/<img onerror> would run in the innerHTML.
@@ -69,6 +92,20 @@ export class Markdown {
     } finally {
       this.docPath = null;
       this.live = false;
+    }
+  }
+
+  // The doc as it reads, with the outline of its h2/h3, taken from the Markdown itself rather than
+  // from the page (the editor will show it over a text that is not rendered). A heading written as
+  // raw HTML is not in it.
+  renderDoc(md: string, docPath: string): { html: string; outline: OutlineItem[] } {
+    const outline: OutlineItem[] = [];
+
+    this.outline = outline;
+    try {
+      return { html: this.render(md, docPath), outline };
+    } finally {
+      this.outline = null;
     }
   }
 

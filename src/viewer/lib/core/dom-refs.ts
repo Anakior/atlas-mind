@@ -1,20 +1,24 @@
-// Cached DOM element refs for the viewer chrome. These ids are guaranteed by the static
-// viewer markup (partials), so the lookups are asserted non-null — downstream modules
-// import and use them without a null guard.
-export const treeEl = document.getElementById('tree')!;
-export const contentEl = document.getElementById('content')!;
-export const breadcrumbPath = document.getElementById('breadcrumb-path')!;
-export const breadcrumbDate = document.getElementById('breadcrumb-date')!;
-export const breadcrumbActions = document.getElementById('breadcrumb-actions')!;
-export const btnEdit = document.getElementById('btn-edit')!;
-export const btnSave = document.getElementById('btn-save')!;
-export const btnCancel = document.getElementById('btn-cancel')!;
-export const searchEl = document.getElementById('search')!;
-export const searchResultsEl = document.getElementById('search-results')!;
-export const sharedSection = document.getElementById('shared-section')!;
-export const sharedList = document.getElementById('shared-list')!;
-export const statsEl = document.getElementById('stats')!;
-export const tocPanel = document.getElementById('toc-panel')!;
-export const tocList = document.getElementById('toc-list')!;
-export const tocLinks = document.getElementById('toc-links')!;
-export const tocNotes = document.getElementById('toc-notes')!;
+// Cached DOM element refs for the viewer chrome, and byId() for the others. These ids are guaranteed
+// by the static viewer markup (partials): a missing one is a build bug, so it throws with its name
+// rather than failing later on a null.
+export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+
+  if (!el) throw new Error('#' + id + ' not found');
+
+  return el as T;
+}
+
+export const treeEl = byId('tree');
+export const contentEl = byId('content');
+export const breadcrumbPath = byId('breadcrumb-path');
+export const breadcrumbDate = byId('breadcrumb-date');
+export const breadcrumbActions = byId('breadcrumb-actions');
+export const btnEdit = byId('btn-edit');
+export const btnSave = byId('btn-save');
+export const btnCancel = byId('btn-cancel');
+export const searchEl = byId('search');
+export const searchResultsEl = byId('search-results');
+export const sharedSection = byId('shared-section');
+export const sharedList = byId('shared-list');
+export const statsEl = byId('stats');

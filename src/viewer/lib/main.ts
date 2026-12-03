@@ -27,7 +27,7 @@ import './content/sanitize';
 import './content/markdown';
 import './content/skeleton';
 import './content/task-markers';
-import './content/toc';
+import './content/doc-panel';
 import './content/task-checkboxes';
 import './content/content-decorators';
 import './content/backlinks';

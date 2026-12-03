@@ -11,13 +11,13 @@ import { IS_OFFLINE_BUILD } from '../core/data-csrf';
 import { LANG, t } from '../core/i18n';
 import { escapeHtml, relativeDate } from '../core/utils';
 import { docHash, pushRoute } from '../core/route';
-import { contentEl, breadcrumbPath, breadcrumbDate, breadcrumbActions, btnEdit, btnSave, btnCancel } from '../core/dom-refs';
+import { byId, contentEl, breadcrumbPath, breadcrumbDate, breadcrumbActions, btnEdit, btnSave, btnCancel } from '../core/dom-refs';
 import { currentFile, setCurrentFile, currentView, editMode, isServerMode } from '../core/state';
 import { editor } from '../editor/editor';
 import { pins } from '../graph/pins';
 import { toast } from '../ui/toast';
 import { renderSkeleton } from './skeleton';
-import { toc, readingTimeFromWords } from './toc';
+import { docPanel } from './doc-panel';
 import { historyPanel } from './history-panel';
 import { contentTree, loadContent, rememberContent } from './content-tree';
 import { docLabel } from '../core/tree';
@@ -38,11 +38,51 @@ export function isViewable(ext: string): boolean {
   return VIEWABLE_EXTS.has(ext);
 }
 
+// For the breadcrumb: the word count and its minutes at ≈220 words a minute.
+function readingTimeFromWords(words: number | undefined): ReadingTime | null {
+  return words ? { words, minutes: Math.max(1, Math.round(words / 220)) } : null;
+}
+
 // Whether this viewer may write the doc: a .md served by Atlas, outside the read-only mirrors of other
 // atlases and the read-only shared view. The Edit button, the `e` shortcut, the tag chips and the task
 // checkboxes all ask it.
 export function canEdit(file: FileNode | null): file is FileNode {
   return !!file && file.ext === '.md' && isServerMode && !window.__viewerMode && !file.path.startsWith('remotes/');
+}
+
+// The breadcrumb's doc actions, all derived here from the open doc and whether it is being edited.
+// A mirror doc (under remotes/, another atlas's read-only node) has no Edit, Share or ⋯ menu, its
+// writes would be refused, but it has its node actions; offline there is no server behind Access
+// or the node actions. Called by DocRenderer.show, by the editor, and with null by the other pages.
+export function syncDocActions(file: FileNode | null): void {
+  const editing = !!file && editMode;
+  const remote = !!file && file.path.startsWith('remotes/');
+
+  breadcrumbActions.classList.toggle('hidden', !file);
+  breadcrumbActions.classList.toggle('flex', !!file);
+  btnEdit.classList.toggle('hidden', editing || !canEdit(file));
+  btnSave.classList.toggle('hidden', !editing);
+  btnCancel.classList.toggle('hidden', !editing);
+  if (!file) return;
+
+  byId('btn-share').classList.toggle('hidden', remote);
+  byId('btn-access').classList.toggle('hidden', remote || IS_OFFLINE_BUILD);
+  byId('btn-more-wrap').classList.toggle('hidden', remote);
+  byId('btn-node-appropriate').classList.toggle('hidden', !remote || IS_OFFLINE_BUILD);
+  byId('btn-node-remove').classList.toggle('hidden', !remote || IS_OFFLINE_BUILD);
+  byId('btn-history').classList.toggle('hidden', !historyPanel.available(file));
+  byId('btn-download-ext').textContent = file.ext || '';
+  pins.updateButton(file);
+}
+
+// A page that is not a doc (the home, the settings, a tag): its name in the breadcrumb, no doc
+// actions, nothing in the panel.
+export function showPageChrome(label: string): void {
+  breadcrumbPath.textContent = label;
+  breadcrumbPath.title = '';
+  breadcrumbDate.textContent = '';
+  syncDocActions(null);
+  docPanel.clear();
 }
 
 export class DocRenderer {
@@ -80,18 +120,10 @@ export class DocRenderer {
 
     if (rt) parts.push(t('readingTime', rt.minutes, rt.words.toLocaleString(LANG)));
     breadcrumbDate.textContent = parts.length ? '· ' + parts.join(' · ') : '';
-    breadcrumbActions.classList.remove('hidden');
-    breadcrumbActions.classList.add('flex');
-    // Mirror doc (under remotes/) = read-only mental node of another atlas: no Edit (write → 403),
-    // no Share (don't re-share others' content), no ⋯ menu (rename/move/delete → 403).
-    const isRemoteDoc = (file.path || '').startsWith('remotes/');
-
-    btnEdit.classList.toggle('hidden', !canEdit(file));
-    btnSave.classList.add('hidden');
-    btnCancel.classList.add('hidden');
-    document.getElementById('btn-share')?.classList.toggle('hidden', isRemoteDoc);
-    document.getElementById('btn-access')?.classList.toggle('hidden', isRemoteDoc || IS_OFFLINE_BUILD);
-    document.getElementById('btn-more-wrap')?.classList.toggle('hidden', isRemoteDoc);
+    // Close any history panel left open from the previous doc so it never shows stale revisions.
+    historyPanel.close();
+    syncDocActions(file);
+    const isRemoteDoc = file.path.startsWith('remotes/');
     // "Shared by" badge: if this doc is owned by someone else (shared WITH you), surface who shared
     // it inline. Fire-and-forget; cloud-only; guarded against a stale response after navigating away.
     const sharedByEl = document.getElementById('breadcrumb-sharedby');
@@ -111,21 +143,6 @@ export class DocRenderer {
           .catch(() => {});
       }
     }
-    // Remote node actions: only on a mirror doc, never offline (no server to appropriate/remove
-    // against — the buttons would 404).
-    const showNodeActions = isRemoteDoc && !IS_OFFLINE_BUILD;
-
-    document.getElementById('btn-node-appropriate')?.classList.toggle('hidden', !showNodeActions);
-    document.getElementById('btn-node-remove')?.classList.toggle('hidden', !showNodeActions);
-    // Download button label = the doc's actual extension (.md/.html/.pdf/.docx).
-    const dlExt = document.getElementById('btn-download-ext');
-
-    if (dlExt) dlExt.textContent = file.ext || '';
-    // Close any history panel left open from the previous doc so it never shows stale revisions; the
-    // button itself is gated by historyAvailable().
-    historyPanel.close();
-    document.getElementById('btn-history')?.classList.toggle('hidden', !historyPanel.available(file));
-    pins.updateButton(file);
     // Active highlight + ancestor-open are derived from currentFile by content-tree.ts (active when
     // path matches; its folders opened once for it), so a rerender off the new currentFile
     // replaces the old imperative .active / .hidden / .caret poke and can't drift from the tree.
@@ -180,11 +197,13 @@ export class DocRenderer {
     if (currentView() !== view) return;
     const body = stripFrontmatter(content);
 
-    contentEl.innerHTML = docTags.renderDocTags(file) + markdown.render(body, file.path);
+    const { html, outline } = markdown.renderDoc(body, file.path);
+
+    contentEl.innerHTML = docTags.renderDocTags(file) + html;
+    docPanel.showDoc(outline);
     attachCopyButtons();
     taskCheckboxes.wireTaskCheckboxes(file, content);
     renderBacklinksFor(file);
-    toc.buildToc();
     notesPanel.renderNotesFor(file);
     void quoteMarks.decorate(file);
     // Extensions hook: the doc has just been rendered (path + markdown without frontmatter).

@@ -11,9 +11,9 @@ import { escapeHtml } from '../core/utils';
 import { t } from '../core/i18n';
 import { requestError } from '../core/net';
 import { loadScript } from '../core/load-script';
-import { contentEl, btnEdit, btnSave, btnCancel, tocList, tocLinks, tocNotes, tocPanel } from '../core/dom-refs';
+import { contentEl } from '../core/dom-refs';
 import { currentView } from '../core/state';
-import { tocShow } from '../home/layout-chrome';
+import { docPanel } from './doc-panel';
 import { renderSkeleton } from './skeleton';
 import { attachCopyButtons } from './content-decorators';
 import { sanitizeHtml } from './sanitize';
@@ -205,17 +205,9 @@ export class Frames {
   // cap + padding for the HTML/PDF decks; DOCX keeps prose width (restores it). All restored by the
   // next .md doc via DocRenderer.show.
   private enterFrameMode(fullWidth: boolean): void {
-    btnEdit.classList.add('hidden');
-    btnSave.classList.add('hidden');
-    btnCancel.classList.add('hidden');
     contentEl.style.maxWidth = fullWidth ? 'none' : '';
     contentEl.style.padding = fullWidth ? '0' : '';
-    tocList.innerHTML = '';
-    tocLinks.innerHTML = '';
-    tocNotes.innerHTML = '';
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
-    if (tocShow) tocShow.classList.add('hidden');
+    docPanel.clear();
     document.getElementById('todo-widget')?.classList.add('hidden');
   }
 

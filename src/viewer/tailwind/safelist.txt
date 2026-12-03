@@ -417,7 +417,6 @@ car.
 card
 card,
 caret
-carries
 carry
 case
 casse
@@ -579,7 +578,6 @@ container
 container)
 content
 content.
-contentCache).
 contenu
 contient
 continue
@@ -631,6 +629,7 @@ dark
 data
 data-ai-filter
 data-bk-msg
+data-conn
 data-copy
 data-dir-path
 data-dismiss
@@ -640,6 +639,7 @@ data-ipath
 data-local-code
 data-local-desktop
 data-name
+data-note-id
 data-path
 data-pc-copy
 data-removetag
@@ -1078,7 +1078,6 @@ groups
 guide-equipe
 h-3
 h-4
-h2,
 h3
 has
 has-update
@@ -1376,7 +1375,10 @@ kb-cite-
 kb-cite-dot
 kb-cite-pop
 kb-note-add
+kb-note-meta
 kb-note-pop
+kb-note-row
+kb-note-snip
 kb-orphan
 kb-pins
 kb-tree-badge
@@ -1470,7 +1472,6 @@ lo
 load
 load-failed
 load-retry
-loadContent
 loadError
 loadFailed
 loading
@@ -1536,6 +1537,8 @@ matches
 matters.
 max))
 max-h-64
+max-h-[28vh]
+max-h-[32vh]
 max-height:
 max-w-4xl
 max-w-md
@@ -1693,6 +1696,7 @@ name:
 nameRequired
 names
 narrow
+nav
 navigate
 navigateur
 navigation)
@@ -1844,6 +1848,7 @@ only:
 ont
 onto
 opacity-0
+opacity:.65
 open
 open.
 openFullscreen
@@ -1865,7 +1870,6 @@ orphanLong
 orphanShort
 orrery
 other
-others
 ou
 oublies
 out
@@ -1884,6 +1888,7 @@ own.
 owner
 owner/name
 owner:
+p-0.5
 p-2
 p-2.5
 p-3
@@ -2005,7 +2010,6 @@ pourront
 pre
 pre-wrap
 prefix
-prefix,
 present)
 presse-papier
 preview
@@ -2030,6 +2034,7 @@ propre
 prose
 prose-invert
 prose-sm
+pt-2
 pu
 public
 publics
@@ -2068,7 +2073,6 @@ racine
 radio
 rankingHtml
 rapide
-re-share
 re-subscribe
 reach
 read
@@ -2146,7 +2150,6 @@ renameFolder
 renameMode
 renamed
 render(view(state),
-renderBacklinksFor
 rendered
 rendering
 rendu
@@ -2650,7 +2653,6 @@ tags.
 tags:
 take
 takeover
-takes
 taking
 tape
 tard.
@@ -2728,6 +2730,7 @@ text-sky-400
 text-sm
 text-white
 text-xs
+text/html
 text/plain
 textarea
 textarea,
@@ -2763,11 +2766,13 @@ to-do
 to-dos
 toast
 toc
+toc-body
 toc-close
 toc-hidden-per-doc
 toc-links
 toc-list
 toc-notes
+toc-notes-copy
 toc-panel
 toc-show
 todo-body

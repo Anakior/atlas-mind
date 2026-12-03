@@ -31,6 +31,8 @@ highlights, not every commit — and versioning tracks the PyPI package.
   was unreadable.
 - The "On this doc" panel could come back over the editor when you started editing a doc right
   after opening it.
+- On a phone, the "On this doc" panel you had just opened could close by itself, when the doc's
+  links or notes finished loading or the address bar folded away.
 
 ## [2.12.1] - 2026-12-02
 

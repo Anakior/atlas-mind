@@ -10,7 +10,7 @@
 // candidates come from ./wikilinks; full-text search is its own concern in ./search.
 
 import { CM_PHRASES, LANG, t } from '../core/i18n';
-import { btnEdit, btnSave, btnCancel, contentEl, tocPanel } from '../core/dom-refs';
+import { btnEdit, btnSave, btnCancel, contentEl } from '../core/dom-refs';
 import { editMode, setEditMode, sourceEditor, setSourceEditor, currentFile, isServerMode } from '../core/state';
 import { url } from '../core/data-csrf';
 import { loadScript } from '../core/load-script';
@@ -19,9 +19,9 @@ import { Wikilinks } from './wikilinks';
 import { loadContent, putDoc, rememberContent } from '../content/content-tree';
 import { Dialogs } from '../modals/dialogs';
 import { markdown } from '../content/markdown';
-import { canEdit, docRenderer } from '../content/doc-renderer';
+import { canEdit, docRenderer, syncDocActions } from '../content/doc-renderer';
 import { sse } from '../core/sse-coord';
-import { tocShow } from '../home/layout-chrome';
+import { docPanel } from '../content/doc-panel';
 import { toast } from '../ui/toast';
 import { settleConflicts } from './merge-dialog';
 
@@ -331,15 +331,10 @@ export class Editor {
     });
     ed.focus();
 
-    btnEdit.classList.add('hidden');
-    btnSave.classList.remove('hidden');
-    btnCancel.classList.remove('hidden');
+    syncDocActions(currentFile);
     // Extensions hook: entering edit mode (hide their doc actions).
     document.dispatchEvent(new CustomEvent('atlas:edit-enter'));
-    tocPanel.classList.add('hidden');
-    tocPanel.classList.remove('flex');
-
-    if (typeof tocShow !== 'undefined' && tocShow) tocShow.classList.add('hidden');
+    docPanel.apply();
   }
 
   private async saveEdit(): Promise<void> {

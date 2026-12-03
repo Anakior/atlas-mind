@@ -7,6 +7,7 @@ import { currentFile, editMode } from '../core/state';
 import { searchEl } from '../core/dom-refs';
 import { editor } from '../editor/editor';
 import { canEdit } from '../content/doc-renderer';
+import { docPanel } from '../content/doc-panel';
 import { openOverlay } from '../ui/overlay-focus';
 import { layoutChrome } from '../home/layout-chrome';
 import { historyOverlay, historyPanel } from '../content/history-panel';
@@ -104,7 +105,7 @@ export class KeyboardRouter {
 
     if ((e.ctrlKey || e.metaKey) && e.key === 'j') {
       e.preventDefault();
-      layoutChrome.toggleToc();
+      docPanel.toggle();
     }
   }
 }
