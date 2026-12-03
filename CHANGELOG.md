@@ -8,6 +8,8 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-03
+
 ### Changed
 - **A real editor for your notes.** Editing a doc now uses CodeMirror: the Markdown is lightly
   coloured (headings, bold, links, code, the frontmatter dimmed), Ctrl+Z / Ctrl+Y undo and redo

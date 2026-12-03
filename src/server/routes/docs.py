@@ -26,9 +26,9 @@ from server.render import share_page
 def file_put(handler):
     """PUT /api/file — write a .md/.html doc (CSRF enforced at the verb level in
     do_PUT, per-document rights below). When `base_content` no longer matches, the edit
-    is merged with what was saved meanwhile (`merged`), or 409 with the passages both
-    sides changed. Hidden characters are dropped (`hidden_removed`), as from an agent;
-    when the text written is not the one sent, the answer carries it (`written`)."""
+    is merged with what was saved meanwhile (`merged`, the merged text), or 409 with the
+    passages both sides changed. Hidden characters are dropped (`hidden_removed`), as from an
+    agent; when the text written is not the one sent, the answer carries it (`written`)."""
     data = handler._read_json()
     rel = (data.get("path") or "").strip()
     content = sent = data.get("content", "")
@@ -116,7 +116,7 @@ def file_put(handler):
     if written is not None:
         answer["written"] = written
     if merged is not None:
-        answer["merged"] = True
+        answer["merged"] = merged  # the text, as before 2.13: an editor left open over an upgrade reads it there
     if removed:
         answer["hidden_removed"] = removed
     handler._send_json(200, answer)

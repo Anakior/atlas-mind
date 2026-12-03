@@ -62,7 +62,7 @@ class TestFilePutConflict(unittest.TestCase):
                           "base_content": base})
         self.assertEqual(resp.status, 200)
         merged = "# Shared\n\nmine here, edited by me\n\nclaude here, edited by Claude\n"
-        self.assertTrue(resp.json()["merged"])
+        self.assertEqual(resp.json()["merged"], merged)  # the text: what an editor opened before 2.13 reads
         self.assertEqual(resp.json()["written"], merged)
         self.assertEqual(self._on_disk(), merged)
 

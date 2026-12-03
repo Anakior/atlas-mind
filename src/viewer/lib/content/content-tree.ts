@@ -89,7 +89,7 @@ export async function putDoc(
   }
   if (!res.ok) throw requestError(res.status);
   // `written`: the text saved when it is not the one sent (merged, or hidden characters dropped).
-  const saved = (await res.json()) as { mtime?: number; written?: string; merged?: boolean; hidden_removed?: number };
+  const saved = (await res.json()) as { mtime?: number; written?: string; merged?: string; hidden_removed?: number };
 
   return {
     ok: true,

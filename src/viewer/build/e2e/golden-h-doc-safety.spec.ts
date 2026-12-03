@@ -215,7 +215,7 @@ test('H11 — a save merged with an edit made meanwhile shows the merged doc', a
   await mind(page, { 'docs/c.md': '# C\n\ntext\n' });
   await page.route('**/api/file', (route) =>
     route.request().method() === 'PUT'
-      ? route.fulfill({ json: { ok: true, mtime: 1781890100, written: merged, merged: true } })
+      ? route.fulfill({ json: { ok: true, mtime: 1781890100, written: merged, merged } })
       : route.fallback());
   await editAndSave(page, '# C\n\nmine\n');
 
