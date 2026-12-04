@@ -24,6 +24,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -64,7 +65,7 @@ def cloud_env() -> dict:
 
 def file_store_of(srv: AtlasServer) -> store.FileStore:
     """Test FileStore pointed at the server's .atlas/: external writes are seen
-    by the server on the next request (mtime re-read)."""
+    by the server on the next request (FileStore._stamp)."""
     return store.FileStore(srv.root / ".atlas")
 
 
@@ -131,6 +132,38 @@ def mint_session_token(email: str, role: str, ts: int, epoch: int = 0):
     token = (base64.urlsafe_b64encode(payload).decode().rstrip("=")
              + "." + base64.urlsafe_b64encode(sig).decode().rstrip("="))
     return token, sig
+
+
+class TestRegistryCache(unittest.TestCase):
+    """A registry file changed behind the store's back is read again, even within the mtime's tick
+    (the CI saw a share expired or seeded on disk right after a server write go unnoticed)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fs = store.FileStore(Path(self.tmp.name))
+        self.fs._write("shares.json", [{"id": "a"}])
+        self.path = Path(self.tmp.name) / "shares.json"
+        self.assertEqual(self.fs._load("shares.json"), [{"id": "a"}])  # cached now
+        self.mtime = self.path.stat().st_mtime_ns
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _same_tick(self):
+        os.utime(self.path, ns=(self.mtime, self.mtime))
+
+    def test_an_edit_in_place_in_the_same_tick_is_seen(self):
+        self.path.write_text(json.dumps([{"id": "a"}, {"id": "b"}]), encoding="utf-8")
+        self._same_tick()
+        self.assertEqual(self.fs._load("shares.json"), [{"id": "a"}, {"id": "b"}])
+
+    def test_a_replace_in_the_same_tick_is_seen_even_at_the_same_size(self):
+        # Another process's atomic write (a CLI revocation): a new file, same length.
+        other = Path(self.tmp.name) / "other.json"
+        other.write_text(self.path.read_text(encoding="utf-8").replace('"a"', '"z"'), encoding="utf-8")
+        os.replace(other, self.path)
+        self._same_tick()
+        self.assertEqual(self.fs._load("shares.json"), [{"id": "z"}])
 
 
 class TestPasswordHelpers(unittest.TestCase):

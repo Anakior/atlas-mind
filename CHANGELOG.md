@@ -8,6 +8,14 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-04
+
+### Fixed
+- A change made to the accounts, API tokens or share links by another program (the `atlas`
+  command, a script) at the very moment the server wrote them could go unseen until the next
+  change, so a revoked token or link kept working meanwhile. The server now tells the versions of
+  these files apart by more than their modification time.
+
 ## [2.13.0] - 2026-12-03
 
 ### Changed

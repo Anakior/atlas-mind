@@ -4,7 +4,7 @@
 FileStore: an on-disk registry with no external dependency.
 - users.json / shares.json under <base> (ROOT/.atlas/ in practice).
   Atomic writes (tempfile + os.replace) under a per-file threading.Lock,
-  re-read on mtime change. uuid4 ids (str) — find/revoke also accept legacy
+  re-read when the file changes. uuid4 ids (str) — find/revoke also accept legacy
   24-hex ids (plain equality, no format enforced).
   A share token is a capability URL, not an auth secret: kept in CLEARTEXT in
   shares.json so the admin can re-copy the link, alongside its SHA256 lookup
@@ -469,7 +469,7 @@ class FileStore:
     a read-modify-write on the same durable registry file — two RMW sequences in
     different PROCESSES would otherwise lose an update (last os.replace wins: a
     token revocation or account creation silently dropped). Atomic write tempfile
-    + os.replace; re-read when the mtime changes (an external seed is seen
+    + os.replace; re-read when the file changes (an external seed is seen
     immediately, and is exactly why durable readers need no inter-process lock).
     """
 
@@ -508,7 +508,7 @@ class FileStore:
             self.OAUTH_CLIENTS_FILE: threading.Lock(),
             self.SETTINGS_FILE: threading.Lock(),
         }
-        self._cache: dict = {}  # name -> (mtime_ns, data)
+        self._cache: dict = {}  # name -> (_stamp, data)
         self._ensure_gitignore()
         self._forget_share_tokens()
 
@@ -554,8 +554,16 @@ class FileStore:
 
     # ── low-level persistence ─────────────────────────────────────────────────
 
+    @staticmethod
+    def _stamp(path) -> tuple:
+        """What tells two versions of a registry file apart. The mtime alone ticks too coarsely:
+        another process's write (a CLI revocation) in the same tick as the server's was missed. The
+        size and the inode (os.replace makes a new one) catch it."""
+        st = path.stat()
+        return st.st_mtime_ns, st.st_size, st.st_ino
+
     def _load(self, name: str, default_type=list):
-        """Parsed file contents, re-read only if the mtime changed.
+        """Parsed file contents, re-read only if the file changed (_stamp).
 
         ONLY an absent file counts as "empty". Present-but-unreadable /
         unparseable / wrong root type → ValueError, which server.py maps to
@@ -563,12 +571,12 @@ class FileStore:
         revoked link would be re-served and upsert_user would overwrite the file."""
         path = self.base / name
         try:
-            mtime = path.stat().st_mtime_ns
+            stamp = self._stamp(path)
         except FileNotFoundError:
             self._cache.pop(name, None)
             return default_type()
         cached = self._cache.get(name)
-        if cached is not None and cached[0] == mtime:
+        if cached is not None and cached[0] == stamp:
             return cached[1]
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -582,7 +590,7 @@ class FileStore:
             raise ValueError(
                 f"{name}: unexpected root type ({type(data).__name__} "
                 f"instead of {default_type.__name__})")
-        self._cache[name] = (mtime, data)
+        self._cache[name] = (stamp, data)
         return data
 
     def _write(self, name: str, data) -> None:
@@ -601,7 +609,7 @@ class FileStore:
                 pass
             raise
         try:
-            self._cache[name] = ((self.base / name).stat().st_mtime_ns, data)
+            self._cache[name] = (self._stamp(self.base / name), data)
         except OSError:
             self._cache.pop(name, None)
 
