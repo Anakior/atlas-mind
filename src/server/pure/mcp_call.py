@@ -24,8 +24,8 @@ from server.pure.queries import (
     _OVERFETCH,
 )
 from server.pure import (
-    attestations, contradictions, docs, file_links, file_text, grep_lines, injection, kinds, provenance,
-    quotes, resources,
+    attestations, attribution, contradictions, docs, file_links, file_text, grep_lines, injection, kinds,
+    provenance, quotes, resources,
 )
 from server.pure.acl import ViewerCtx
 from server.pure.hive import _mind_rel, _top_dir
@@ -170,19 +170,20 @@ def _latest_commits(*log_args) -> dict:
     """{rel: (unix ts, author, AI family or None)} of the latest commit of each doc a git log
     over `log_args` lists, in its order: newest first."""
     result = _s.git("--literal-pathspecs", "log", "--no-renames", "--name-only", "-z",
-                    "--format=%x1e%ct%x1f%an%x1f%(trailers:key=X-Atlas-Author,valueonly)", *log_args)
+                    "--format=%x1e%H%x1f%ct%x1f%an%x1f%(trailers:key=X-Atlas-Author,valueonly)", *log_args)
     found = {}
     if result.returncode != 0:
         return found
+    ai_of = attribution.reader()
     for rec in result.stdout.split("\x1e"):
         meta, _, files = rec.partition("\x00")
-        ts, author, trailer = (meta.split("\x1f") + ["", ""])[:3]
+        sha, ts, author, trailer = (meta.split("\x1f") + ["", "", ""])[:4]
         if not ts.strip().isdigit():
             continue
         for f in files.split("\x00"):
             rel = _strip_content(f.strip("\n"))
             if rel and rel not in found:
-                found[rel] = (int(ts), author, _s.parse_ai_trailer(trailer))
+                found[rel] = (int(ts), author, ai_of(sha, trailer))
     return found
 
 

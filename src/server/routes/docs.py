@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 import server as _s
 import store
-from server.pure import docs, export, injection, mcp_call, merge3, quotes
+from server.pure import attribution, docs, export, injection, mcp_call, merge3, quotes
 from server.pure.docs import move_file
 from server.pure.queries import _touched_visible
 from server.pure.uploads import clean_path
@@ -197,13 +197,14 @@ def history(handler):
         handler._send_json(500, {"error": result.stderr.strip() or "git log failed"})
         return
     revisions = []
+    ai_of = attribution.reader()
     for record in result.stdout.split("\x00"):
         if not record:
             continue
         fields = (record.split("\x1f") + ["", "", "", "", ""])[:5]
         if not ctx.superuser and not _touched_visible(rel, fields[0], ctx):
             continue
-        ai = _s.parse_ai_trailer(fields[4])  # X-Atlas-Author trailer → AI family (13d filter)
+        ai = ai_of(fields[0], fields[4])  # AI family, for the history's "AI" filter
         revisions.append({
             "sha": fields[0], "author": fields[1],
             "date": fields[2], "subject": fields[3], "ai": ai,

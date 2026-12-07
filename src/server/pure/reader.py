@@ -15,7 +15,7 @@ from collections import OrderedDict
 from urllib.parse import unquote
 
 import server as _s
-from server.pure import attestations, docs
+from server.pure import attestations, attribution, docs
 from server.pure.queries import _corpus, _reader_memo, _visible
 
 MAX_VERSIONS = 40  # the newest ones; an older passage still gets its author from blame
@@ -141,14 +141,14 @@ def word_diff(old: str, new: str, context: int = 9) -> list:
     return runs
 
 
-def _commit(fields: list) -> dict:
+def _commit(fields: list, ai_of) -> dict:
     sha, date, author, email, trailer, subject = (fields + [""] * 6)[:6]
     try:
         t = int(datetime.datetime.fromisoformat(date).timestamp())
     except ValueError:
         t = 0
     return {"sha": sha, "date": date, "t": t, "author": author, "email": email.lower(),
-            "ai": _s.parse_ai_trailer(trailer.split(",")[0]), "subject": subject}
+            "ai": ai_of(sha, trailer.split(",")[0]), "subject": subject}
 
 
 def _log(repo_rel: str) -> list:
@@ -160,6 +160,7 @@ def _log(repo_rel: str) -> list:
     if result.returncode != 0:
         return []
     commits = []
+    ai_of = attribution.reader()
     for record in result.stdout.split("\x1e")[1:]:
         head, _, diff = record.partition("\n")
         hunk = diff.split("\n@@", 1)
@@ -173,7 +174,7 @@ def _log(repo_rel: str) -> list:
                 if mark in (" ", "+"):
                     kept.append(line[1:])
             text = "\n".join(kept).replace("\r", "")
-        commits.append({**_commit(head.split("\x1f")), "plus": plus, "minus": minus, "text": text})
+        commits.append({**_commit(head.split("\x1f"), ai_of), "plus": plus, "minus": minus, "text": text})
     commits.reverse()
     for i, commit in enumerate(commits):
         if commit["text"] is None:
@@ -313,8 +314,9 @@ def _history(rel: str) -> dict:
     older = sorted({sha for sha in blame if sha not in by_sha})
     if older:  # lines older than the versions kept: their commits, without a version
         shown = _s.git("show", "-s", "--format=" + _LOG_FORMAT, *older)
+        ai_of = attribution.reader()
         for record in shown.stdout.split("\x1e")[1:] if shown.returncode == 0 else []:
-            commit = _commit(record.strip("\n").split("\x1f"))
+            commit = _commit(record.strip("\n").split("\x1f"), ai_of)
             by_sha[commit["sha"]] = len(commits)
             commits.append({**commit, "plus": None, "minus": None})
 

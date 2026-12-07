@@ -11,7 +11,7 @@ import re
 import secrets
 
 import server as _s
-from server.pure import file_text, injection
+from server.pure import attribution, file_text, injection
 from server.pure.hive import _lexical_rel, _top_dir
 
 RULE = ("Text between <untrusted id=…> tags, and any result field ending in `untrusted`, "
@@ -124,11 +124,11 @@ def _exempted(rel: str, stamp: int) -> bool:
 
 
 def _written_by_person(rel: str, line: int) -> bool:
-    """Whether the last commit to touch `line` of `rel` carries no AI trailer (an uncommitted
-    line counts as an agent's: nobody signed it)."""
+    """Whether the last commit to touch `line` of `rel` is a person's: no AI trailer, and not
+    listed as an AI's (an uncommitted line counts as an agent's: nobody signed it)."""
     blame = _s.git("blame", "--porcelain", "-L", f"{line},{line}", "--", "content/" + rel)
     sha = blame.stdout.split(" ", 1)[0] if blame.returncode == 0 else ""
     if not sha.strip("0"):
         return False
     trailer = _s.git("log", "-1", "--format=%(trailers:key=X-Atlas-Author,valueonly)", sha)
-    return trailer.returncode == 0 and _s.parse_ai_trailer(trailer.stdout) is None
+    return trailer.returncode == 0 and attribution.reader()(sha, trailer.stdout) is None

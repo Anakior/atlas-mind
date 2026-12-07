@@ -3,6 +3,7 @@ import datetime
 import re
 
 import server as _s
+from server.pure import attribution
 from server.pure.queries import _touched_visible, _strip_content, _history_path_included
 
 # The well-known empty-tree object: lets doc_diff express "this doc's first
@@ -87,6 +88,7 @@ def _parse_namestatus_log(stdout: str, excluded) -> list:
     into .trash/ (soft delete) reads as D, one out of it (restore) as A. Commits whose
     changed files are all excluded/non-doc are dropped."""
     out = []
+    ai_of = attribution.reader()
     for rec in stdout.split("\x1e"):
         rec = rec.strip("\n")
         if not rec:
@@ -124,7 +126,7 @@ def _parse_namestatus_log(stdout: str, excluded) -> list:
             commit = {"sha": sha, "short_sha": sha[:7], "author": an,
                       "date": aI, "subject": subj, "files": files}
             if len(fields) == 7:  # _ATTRIBUTED_FORMAT
-                commit.update(email=fields[4], ai=_s.parse_ai_trailer(fields[5]),
+                commit.update(email=fields[4], ai=ai_of(sha, fields[5]),
                               token=fields[6].strip() or None)
             out.append(commit)
     return out

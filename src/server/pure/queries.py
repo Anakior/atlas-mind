@@ -9,7 +9,7 @@ import threading
 import time
 
 import server as _s
-from server.pure import attestations, file_text, provenance
+from server.pure import attestations, attribution, file_text, provenance
 
 
 def _visible(rel, ctx):
@@ -556,6 +556,7 @@ def _activity_feed(days, limit, author, type_filter, ctx, prefix=""):
         return None
     excluded = _s._import_build().EXCLUDED_NAMES
     records = [rec for rec in (r.strip("\n") for r in result.stdout.split("\x1e")) if rec]
+    ai_of = attribution.reader()
     events = []
     for rec in records:
         if len(events) > limit:
@@ -594,7 +595,7 @@ def _activity_feed(days, limit, author, type_filter, ctx, prefix=""):
         typ = _ACTIVITY_VERB_TYPE.get(verb) or _ACTIVITY_STATUS_TYPE.get(files[0]["status"], "edit")
         if type_filter and typ != type_filter:
             continue
-        ai = _s.parse_ai_trailer(trailer)
+        ai = ai_of(sha, trailer)
         try:
             date = datetime.datetime.fromisoformat(aI).astimezone(datetime.timezone.utc).isoformat()
         except (ValueError, TypeError):
