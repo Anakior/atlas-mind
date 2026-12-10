@@ -91,13 +91,15 @@ class TestProvenance(unittest.TestCase):
         body, footer = (c["text"] for c in
                         _raw(self.srv, self.token, "read_doc", {"path": "accueil.md"})["content"])
         self.assertEqual(body, MIND["accueil.md"])
-        self.assertRegex(footer, r"^\[accueil\.md · 3 lines · last edited \d{4}-\d{2}-\d{2} by .+"
+        self.assertRegex(footer, r"^\[accueil\.md · 3 lines · last edited \d{4}-\d{2}-\d{2} · written by .+"
                                  r" · version \w+\]$")
 
     def test_json_results_flag_outside_items(self):
         _, data = _call(self.srv, self.token, "search_docs", {"q": "euros"})
         flags = {h["path"]: h.get("untrusted") for h in data["hits"]}
         self.assertEqual(flags, {"accueil.md": None, "remotes/alice/tarifs.md": "remote:alice"})
+        # A mirror's words are its node's: no voice of this mind's own commits.
+        self.assertEqual({h["path"] for h in data["hits"] if "voice" in h}, {"accueil.md"})
         _, data = _call(self.srv, self.token, "grep_docs", {"pattern": "euros"})
         self.assertEqual({m["path"]: m.get("untrusted") for m in data["matches"]}, flags)
         _, data = _call(self.srv, self.token, "brief", {"topic": "euros"})

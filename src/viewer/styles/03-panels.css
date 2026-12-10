@@ -44,6 +44,11 @@
   #breadcrumb.is-editing :is(#breadcrumb-path, #breadcrumb-date, #breadcrumb-sharedby) { display: none; }
   /* One height for every control of the header, so it keeps its height whatever the state. */
   #breadcrumb-actions > button, #btn-more, .md-toolbar .md-tb-btn { height: 28px; }
+  /* « Relu »: in the AI's colour while part of the note is an AI's text nobody reviewed, a quiet
+     check once a person confirmed it. */
+  #btn-review.is-due { background: rgb(var(--ai) / .14); color: rgb(var(--ai)); box-shadow: inset 0 0 0 1px rgb(var(--ai) / .35); }
+  #btn-review.is-due:hover { background: rgb(var(--ai) / .24); }
+  #btn-review.is-done { background: transparent; color: rgb(var(--ok)); cursor: default; }
   .md-toolbar { display: flex; flex: 1; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .md-toolbar .md-tb-btn { flex-shrink: 0; white-space: nowrap; }
   .md-tb-toggle.is-on { background: rgb(var(--accent) / 0.16); color: rgb(var(--ink-100)); }

@@ -71,6 +71,7 @@ GET_ROUTES = [
     router.Route(_RK.EXACT_NOQUERY, "/api/run", docs.run, _G.AUTH),
     router.Route(_RK.EXACT_NOQUERY, "/api/stale", docs.stale, _G.AUTH),
     router.Route(_RK.EXACT_NOQUERY, "/api/quotes", docs.quote_marks, _G.AUTH),
+    router.Route(_RK.EXACT_NOQUERY, "/api/review", docs.review_get, _G.AUTH),
     router.Route(_RK.EXACT_NOQUERY, "/api/inbox", docs.inbox_list, _G.AUTH),
     router.Route(_RK.EXACT_NOQUERY, "/api/contradictions", docs.contradictions, _G.AUTH),
     router.Route(_RK.EXACT, "/api/account/profile", account.profile_get, _G.AUTH),
@@ -136,6 +137,7 @@ POST_ROUTES = [
     router.Route(_RK.EXACT, "/api/revert", docs.revert, _G.CSRF_BASE, writes=True),       # per-doc: needs edit
     router.Route(_RK.EXACT, "/api/run/undo", docs.run_undo, _G.CSRF_BASE, writes=True),   # the run's person, or edit/owner per doc
     router.Route(_RK.EXACT, "/api/contradiction", docs.contradiction_verdict, _G.CSRF_BASE, writes=True),  # 13c verdict: needs read both
+    router.Route(_RK.EXACT, "/api/review", docs.review_post, _G.CSRF_BASE, writes=True),  # « Relu »: needs edit
     router.Route(_RK.EXACT, "/api/file/move", docs.move, _G.CSRF_BASE, writes=True),      # per-doc: needs owner
     router.Route(_RK.EXACT_NOQUERY, "/api/upload", upload.put, _G.UPLOAD),    # per-file: may create there
     router.Route(_RK.EXACT, "/api/inbox/action", docs.inbox_action, _G.CSRF_BASE, writes=True),  # inbox triage: owner-gated

@@ -19,7 +19,7 @@ import server as _s                            # noqa: E402
 from config import AtlasConfig                 # noqa: E402
 from server.pure import contradictions as c    # noqa: E402
 from server.pure import contradictions_store as store  # noqa: E402
-from server.pure import mcp_call               # noqa: E402
+from server.pure import mcp_call, voices       # noqa: E402
 
 T = "```"  # fence token, kept out of the corpus strings below
 
@@ -389,8 +389,9 @@ class TestInlinePayloadsAreNoProse(_Mind):
 class TestWarmUp(_Mind):
     def test_a_burst_of_changes_costs_one_scan_that_later_calls_read(self):
         c._CANDS_CACHE.clear()
-        real, scans = c._cluster_candidates, []
+        real, scans, blame = c._cluster_candidates, [], voices.warm
         c._cluster_candidates = lambda *a: scans.append(1) or real(*a)
+        voices.warm = lambda corpus: None  # blames through the server's git, which this mind runs without
         try:
             for _ in range(3):  # each change pushes the run back
                 c.schedule_warm(0.2)
@@ -399,7 +400,7 @@ class TestWarmUp(_Mind):
             self._detect()
             self.assertEqual(scans, [1])  # served from the memo
         finally:
-            c._cluster_candidates = real
+            c._cluster_candidates, voices.warm = real, blame
 
 
 if __name__ == "__main__":

@@ -45,17 +45,21 @@ class TestAttributionFile(unittest.TestCase):
         self.srv.git("commit", "-qm", "chore: attribution", check=True)
 
     def ai_of(self, sha, path):
-        """The AI family the activity feed and a search hit give the commit, or None."""
+        """The AI family the activity feed gives the commit (or None), and a search hit's voice."""
         _, feed = self.call("activity")
         event = next(e for e in feed["events"] if e["sha"] == sha)
         _, found = self.call("search_docs", q="secondes")
         hit = next(h for h in found["hits"] if h["path"] == path)
-        return event["ai"], hit.get("ai")
+        return event["ai"], hit["voice"]
 
     def test_a_listed_commit_reads_as_an_ai(self):
-        self.assertEqual(self.ai_of(self.sha, "notes/audit.md"), (None, None))
+        # The plain commit is the server's name (the repo's own once it runs): a person's save.
+        self.assertEqual(self.ai_of(self.sha, "notes/audit.md"), (None, "written by a person 83%, Atlas Tests 17%"))
         self.write_file(json.dumps({"version": 1, "ai_commits": {self.sha: "unknown"}}))
-        self.assertEqual(self.ai_of(self.sha, "notes/audit.md"), ("unknown", "unknown"))
+        event, voice = self.ai_of(self.sha, "notes/audit.md")
+        self.assertEqual(event, "unknown")
+        self.assertRegex(voice, r"^written by an AI 83% \(\d{4}-\d{2}-\d{2}\), Atlas Tests 17%; "
+                                r"the AI part never reviewed by a person$")
 
     def test_a_trailer_wins_over_the_file(self):
         err, _ = self.call("edit_doc", path="notes/audit.md", old_string="quatre", new_string="trois",
@@ -63,14 +67,17 @@ class TestAttributionFile(unittest.TestCase):
         self.assertFalse(err)
         marked = self.srv.git("rev-parse", "HEAD", check=True).stdout.strip()
         self.write_file(json.dumps({"version": 1, "ai_commits": {marked: "codex"}}))
-        self.assertEqual(self.ai_of(marked, "notes/audit.md"), ("claude", "claude"))
+        event, voice = self.ai_of(marked, "notes/audit.md")
+        self.assertEqual(event, "claude")
+        self.assertTrue(voice.startswith("written by AI claude "), voice)
 
     def test_a_broken_file_changes_nothing(self):
         for text in ("{not json", json.dumps({"ai_commits": [self.sha]}),
                      json.dumps({"ai_commits": {self.sha: "  "}})):
             with self.subTest(text=text):
                 self.write_file(text)
-                self.assertEqual(self.ai_of(self.sha, "notes/audit.md"), (None, None))
+                self.assertEqual(self.ai_of(self.sha, "notes/audit.md"),
+                                 (None, "written by a person 83%, Atlas Tests 17%"))
 
 
 if __name__ == "__main__":

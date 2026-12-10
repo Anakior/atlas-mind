@@ -25,7 +25,7 @@ from server.pure.queries import (
 )
 from server.pure import (
     attestations, attribution, contradictions, docs, file_links, file_text, grep_lines, injection, kinds,
-    provenance, quotes, resources,
+    provenance, quotes, resources, voices,
 )
 from server.pure.acl import ViewerCtx
 from server.pure.hive import _mind_rel, _top_dir
@@ -231,23 +231,43 @@ def _contested(paths: set, ctx) -> dict:
     return out
 
 
-def _add_trust_signals(hits: list, ctx) -> None:
-    """What an agent needs to weigh each hit: date and author of its last edit (and the AI
-    behind it, if any), staleness, or the date a record speaks for (kinds), the docs it was
-    judged to contradict, and where it came from when written outside the mind. Replaces
-    mtime, which is the boot time on a cloud clone."""
+def _voiced(rel: str) -> bool:
+    """Whether the words of `rel` are the mind's own, to tell apart by voices. Not those of a
+    mirror, an inbox drop, a PDF or an office file: someone outside wrote them, whoever stored them."""
+    return not provenance.origin(rel) and posixpath.splitext(rel)[1].lower() not in file_text.EXTS
+
+
+def _hit_voice(said, hit: dict):
+    """Whose words a hit is (voices): the section it was found in, else the whole doc."""
+    rel = hit["path"]
+    if not _voiced(rel):
+        return None
+    try:
+        text = (_s.CONFIG.content_root / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    lines = text.splitlines()
+    start, end = (_enclosing_section(lines, hit["line"]) if "line" in hit and rel.endswith(".md")
+                  else (1, len(lines)))
+    return said.of(rel, text, start, end)
+
+
+def _add_trust_signals(hits: list, ctx, voice: bool = True) -> None:
+    """What an agent needs to weigh each hit: the date of its last edit, whose words it is
+    (`voice`, which read_doc gives per section instead), staleness, or the date a record speaks
+    for (kinds), the docs it was judged to contradict, and where it came from when written
+    outside the mind. Replaces mtime, which is the boot time on a cloud clone."""
     paths = [h["path"] for h in hits]
     last, contested = _last_commits(paths), _contested(set(paths), ctx)
     stale_before = time.time() - _STALE_MONTHS * _MONTH_SECONDS
     confirmed = attestations.load()
+    said = voices.Voices() if voice else None
     for h in hits:
-        ts, author, ai = last.get(h["path"], (h["mtime"], None, None))
-        del h["mtime"]
+        mtime = h.pop("mtime")
+        ts = last[h["path"]][0] if h["path"] in last else mtime
         h["last_modified"] = time.strftime("%Y-%m-%d", time.gmtime(ts))
-        if author:
-            h["last_editor"] = author
-        if ai:
-            h["ai"] = ai
+        if said and (who := _hit_voice(said, h)):
+            h["voice"] = who
         if as_of := kinds.doc_as_of(h["path"], _s.CONFIG.content_root / h["path"], ts, confirmed):
             h["as_of"] = as_of
         elif ts < stale_before:
@@ -259,12 +279,7 @@ def _add_trust_signals(hits: list, ctx) -> None:
 
 def _signal_notes(hit: dict) -> list:
     """A hit's trust signals as short phrases, for a text result's footer."""
-    edited = f"last edited {hit['last_modified']}"
-    if "last_editor" in hit:
-        edited += f" by {hit['last_editor']}"
-    if "ai" in hit:
-        edited += f" (AI {hit['ai']})"
-    notes = [edited]
+    notes = [f"last edited {hit['last_modified']}", *([hit["voice"]] if "voice" in hit else [])]
     if "as_of" in hit:
         notes.append(f"a record as of {hit['as_of']}, not the current state")
     if hit.get("stale"):
@@ -418,6 +433,17 @@ def _file_pointer(rel, target):
     return out
 
 
+def _voices_block(runs: list, rel: str) -> str:
+    """Whose words each part read is, a line per run of sections (voices)."""
+    rows = []
+    for first, last, heads, voice in runs:
+        where = f"lines {first}-{last}"
+        if heads:
+            where += " (" + ", ".join(heads[:3]) + (", …" if len(heads) > 3 else "") + ")"
+        rows.append(f"- {where}: {voice}")
+    return provenance.fence("Voices:\n" + "\n".join(rows), rel)
+
+
 def _tool_read_doc(args, ctx):
     rel = (args.get("path") or "").strip()
     target = _s._validate_doc_path(rel)
@@ -454,12 +480,19 @@ def _tool_read_doc(args, ctx):
     if len(body) > _MAX_OUTPUT_CHARS:
         body, scope = _read_cut(body, start, len(lines))
     hit = {"path": rel, "mtime": target.stat().st_mtime}
-    _add_trust_signals([hit], ctx)
+    _add_trust_signals([hit], ctx, voice=False)
+    shown = min(start + body.count("\n"), len(lines))  # the last line returned
+    runs = voices.Voices().sections(rel, text, start, shown) if _voiced(rel) else []
+    if len(runs) == 1:
+        hit["voice"] = runs[0][3]
     checked = quotes.check(rel, text, ctx, (start, end)) if kind is None and rel.endswith(".md") else []
     footer = " · ".join([rel, scope, *_signal_notes(hit), *([quotes.tally(checked)] if checked else []),
                          kind or f"version {_version(text)}"])
+    content = [{"type": "text", "text": provenance.fence(body, rel)}]
+    if len(runs) > 1:
+        content.append({"type": "text", "text": _voices_block(runs, rel)})
     # Its own block, so the version never gets copied into an edit along with the text.
-    content = [{"type": "text", "text": provenance.fence(body, rel)}, {"type": "text", "text": f"[{footer}]"}]
+    content.append({"type": "text", "text": f"[{footer}]"})
     if said := quotes.report(checked):
         content.append({"type": "text", "text": said})
     return {"content": content}
@@ -1500,7 +1533,7 @@ def _tool_brief(args, ctx):
             omitted.append(h["path"])
             continue
         source = {k: h[k] for k in ("path", "untrusted", "section", "last_modified",
-                                    "last_editor", "ai", "as_of", "stale", "contested_with") if k in h}
+                                    "voice", "as_of", "stale", "contested_with") if k in h}
         if "line" in h:
             # The text search located the hit in: a PDF's or an office file's too.
             text = _s._doc_text(h["path"], _s.CONFIG.content_root / h["path"])

@@ -16,7 +16,8 @@ from urllib.parse import quote
 
 import server as _s
 import store
-from server.pure import attribution, docs, export, injection, mcp_call, merge3, quotes
+from server.pure import (attestations, attribution, docs, export, injection, kinds, mcp_call, merge3, provenance,
+                         quotes, voices)
 from server.pure.docs import move_file
 from server.pure.queries import _touched_visible
 from server.pure.uploads import clean_path
@@ -363,6 +364,64 @@ def quote_marks(handler):
     checked = quotes.check(rel, text, None if ctx.superuser else ctx)
     cites = any(r["state"] != "missing" and not r["source"]["path"].endswith(".md") for r in checked)
     handler._send_json(200, {"quotes": checked, "cites_files": cites})
+
+
+def _may_review(rel, ctx):
+    """Confirming a note takes the right to edit it, as confirm_doc. Text from outside the mind
+    (a mirror, an inbox drop) is not the mind's to vouch for: it is kept or trashed."""
+    if provenance.origin(rel) or _s._is_readonly_path(rel):
+        return False
+    return ctx.superuser or _s.can_write(rel, ctx, "edit")
+
+
+def _review_state(rel, text, ctx):
+    """When a person last confirmed the note as it reads (None if not), the share of it an AI
+    wrote that no person reviewed since, and whether this viewer may confirm it."""
+    entry = attestations.current(attestations.load().get(rel), text)
+    by_person = entry and entry.get("by") == "human" and entry.get("verdict") in ("holds", "record")
+    return {"reviewed_at": entry["at"] if by_person else None,
+            "unreviewed": round(voices.Voices().unreviewed(rel, text), 2),
+            "can_review": _may_review(rel, ctx)}
+
+
+def _review_target(handler, rel, ctx):
+    """The note `rel` (Path) when this viewer may read it, else None, the refusal sent."""
+    target = _s._validate_doc_path(rel) if rel.endswith(".md") else None
+    if target is None:
+        handler._send_json(400, {"error": "invalid path"})
+        return None
+    if not target.is_file() or not (ctx.superuser or _s.can_read(rel, ctx)):  # no existence oracle
+        handler._send_json(404, {"error": "not found"})
+        return None
+    return target
+
+
+def review_get(handler):
+    """GET /api/review?path= — the « Relu » button's state for a note."""
+    rel = (handler._query().get("path", [""])[0] or "").strip()
+    ctx = handler._viewer_ctx()
+    target = _review_target(handler, rel, ctx)
+    if target is not None:
+        handler._send_json(200, _review_state(rel, target.read_text(encoding="utf-8-sig"), ctx))
+
+
+def review_post(handler):
+    """POST /api/review {path} — the person read the note: it holds, as confirm_doc from their
+    view records it. A record stays one: that it holds would make it a living doc."""
+    rel = (handler._read_json().get("path") or "").strip()
+    ctx = handler._viewer_ctx()
+    target = _review_target(handler, rel, ctx)
+    if target is None:
+        return
+    if not _may_review(rel, ctx):
+        handler._send_json(403, {"error": "insufficient permission (need edit on this document)"})
+        return
+    text = target.read_text(encoding="utf-8-sig")
+    verdict = "record" if kinds.as_of(rel, text) else "holds"
+    stored = attestations.record(rel, text, verdict, "human")
+    done = "confirmed" if verdict == "holds" else "filed as a record"
+    _s.commit_change(ctx, f"{done}: {target.stem}", stored)
+    handler._send_json(200, _review_state(rel, text, ctx))
 
 
 def inbox_list(handler):

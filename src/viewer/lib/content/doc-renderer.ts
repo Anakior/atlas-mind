@@ -29,6 +29,7 @@ import { taskCheckboxes } from './task-checkboxes';
 import { renderBacklinksFor } from './backlinks';
 import { notesPanel } from './notes/notes-panel';
 import { quoteMarks } from './quote-marks';
+import { reviewButton } from './review-button';
 
 export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.bmp', '.ico'];
 const VIEWABLE_EXTS = new Set(['.md', '.html', '.pdf', '.docx', '.json', ...IMAGE_EXTS]);
@@ -63,6 +64,7 @@ export function syncDocActions(file: FileNode | null): void {
   btnEdit.classList.toggle('hidden', editing || !canEdit(file));
   btnSave.classList.toggle('hidden', !editing);
   btnCancel.classList.toggle('hidden', !editing);
+  reviewButton.hide(); // DocRenderer.show brings it back on a note, once its state is known
   if (!file) return;
 
   byId('btn-share').classList.toggle('hidden', remote);
@@ -208,6 +210,7 @@ export class DocRenderer {
     renderBacklinksFor(file);
     notesPanel.renderNotesFor(file);
     void quoteMarks.decorate(file);
+    void reviewButton.show(file);
     // Extensions hook: the doc has just been rendered (path + markdown without frontmatter).
     // Extensions listen to decorate / track the current doc.
     document.dispatchEvent(

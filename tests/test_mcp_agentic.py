@@ -222,9 +222,8 @@ class TestAgenticWrites(unittest.TestCase):
         _, data = _call(self.srv, self.token, "search_docs", {"q": "tarif"})
         hits = {h["path"]: h for h in data["hits"]}
         beta, alpha, vieux = hits["projets/beta.md"], hits["projets/alpha.md"], hits["notes/vieux.md"]
-        self.assertEqual(beta["ai"], "claude")
-        self.assertIn("last_editor", beta)
-        self.assertNotIn("ai", alpha)
+        self.assertIn("AI claude", beta["voice"])  # its heading, in the hit's section
+        self.assertNotIn("AI", alpha["voice"])
         self.assertEqual(alpha["contested_with"], ["projets/beta.md"])
         self.assertEqual(beta["contested_with"], ["projets/alpha.md"])
         self.assertEqual((vieux["last_modified"], vieux["stale"]), ("2020-01-01", True))

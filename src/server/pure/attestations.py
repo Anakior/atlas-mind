@@ -48,6 +48,15 @@ def current(entry, text: str):
     return entry if entry and entry.get("hash") == _s.doc_hash(text) else None
 
 
+def by_person(entry):
+    """When a person last confirmed the doc (it holds, or it is a record), or None."""
+    if not entry:
+        return None
+    if entry.get("by") == "human":
+        return entry.get("at") if entry.get("verdict") in ("holds", "record") else None
+    return entry.get("person_at")
+
+
 def record(path: str, text: str, verdict: str, by: str, note: str = ""):
     """Store a verdict on the doc's current text and return the file, for the caller to commit."""
     entries = load()
@@ -56,8 +65,12 @@ def record(path: str, text: str, verdict: str, by: str, note: str = ""):
     if verdict == "holds":
         held = previous and previous.get("verdict") == "holds"
         streak = min((previous.get("streak", 1) if held else 0) + 1, _MAX_STREAK)
-    entries[path] = {"path": path, "verdict": verdict, "hash": _s.doc_hash(text), "by": by,
-                     "note": (note or "")[:500], "at": int(time.time()), "streak": streak}
+    entry = {"path": path, "verdict": verdict, "hash": _s.doc_hash(text), "by": by,
+             "note": (note or "")[:500], "at": int(time.time()), "streak": streak}
+    # An AI's verdict after a person's keeps the person's: the text they saw stays reviewed.
+    if by != "human" and (seen := by_person(entries.get(path))):
+        entry["person_at"] = seen
+    entries[path] = entry
     return _save(entries)
 
 

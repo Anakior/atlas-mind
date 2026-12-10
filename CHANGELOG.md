@@ -8,6 +8,26 @@ highlights, not every commit — and versioning tracks the PyPI package.
 
 ## [Unreleased]
 
+### Added
+- **Whose words an AI reads.** `read_doc`, `brief` and `search_docs` now say, for each section
+  they return, whose words it is: a person's, or an AI's and then whether a person reviewed it
+  since (confirmed the doc from their view, or edited the section after the AI). An AI's text
+  nobody reviewed reaches the next AI as hearsay, to cite as such, not as the user's own words.
+  This `voice` replaces `last_editor` and `ai`, which came from the doc's latest commit and
+  credited a whole doc to whoever fixed its last typo. A mixed section gives each one's share.
+- **« Relu » in the viewer.** A note's header has a button to say you read it and it still holds:
+  the AIs then read its AI-written text as reviewed by a person, and it counts as a fresh look for
+  the stale audit. It is tinted while part of the note was written by an AI nobody reviewed
+  (hovering it says how much), and shows a check once confirmed, until the note changes. A
+  record stays a record. Needs the right to edit the note; not on an inbox item or a mirror.
+- A mind can list, in a git-tracked `.attribution.json` at its root, the commits an AI made
+  straight in git without the `X-Atlas-Author` trailer (an agent on a clone without the hook).
+  They then read as an AI's everywhere Atlas tells AI text apart. The file only ever adds that
+  mark: a commit's own trailer always wins.
+
+### Changed
+- An AI confirming a doc after a person no longer erases the person's confirmation.
+
 ## [2.13.1] - 2026-12-04
 
 ### Fixed

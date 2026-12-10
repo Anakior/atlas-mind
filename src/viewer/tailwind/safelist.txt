@@ -386,6 +386,7 @@ btn-node-appropriate
 btn-node-remove
 btn-pin
 btn-pin-icon
+btn-review
 btn-save
 btn-share
 bug,
@@ -1158,6 +1159,7 @@ historyViewVersion
 hive
 hljs
 holds
+holds:
 home
 home-activity-card
 home-card
@@ -1359,6 +1361,8 @@ is-anchored
 is-busy
 is-collapsed
 is-copied
+is-done
+is-due
 is-editing
 is-high
 is-morphing
@@ -1499,6 +1503,7 @@ links.
 linksTitle
 lire
 lire,
+liront
 lisible.
 list
 lit
@@ -1531,6 +1536,7 @@ lourd)
 lourde
 low
 lu
+lu,
 lu.
 lui
 lui.
@@ -1546,6 +1552,7 @@ mail,
 main
 maintenant
 maintenant,
+maintenant.
 mais
 make
 make_commons
@@ -1564,6 +1571,8 @@ mark.kb-annot.kb-annot-active
 markdown
 marked
 marker,
+marque-le
+marquer
 masquer
 mass
 match
@@ -1993,6 +2002,7 @@ perdue
 period
 permanently
 permet
+person
 personne
 personne.
 personnes
@@ -2150,6 +2160,8 @@ relative
 relecture.
 reload
 reloads
+relu
+relu.
 remain
 remet
 remis
@@ -2259,6 +2271,13 @@ revenue
 reverted
 revient
 review.
+reviewDone
+reviewDoneTitle
+reviewDueTitle
+reviewFailed
+reviewTitle
+reviewed
+reviewed:
 revision
 revision.
 revoke
@@ -2320,6 +2339,7 @@ sandbox
 sanitizerMissing
 sans
 sans-serif
+sauront
 sauvegarde
 sauvegarde.
 save
@@ -2788,6 +2808,7 @@ tick
 ticket
 tienne
 tiennes.
+tient
 time.
 titleLabel
 titleRequired
