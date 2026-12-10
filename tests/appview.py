@@ -27,6 +27,7 @@ class ViewTestCase(unittest.TestCase):
     VIEW = None       # its ui:// resource
     TOOL = None       # the tool that names it
     SEED_DATE = None  # the date of the mind's first commit, when its docs must read as old
+    SEED_AI = None    # the AI that wrote the mind's first commit, when an agent's writes change it
 
     @classmethod
     def setUpClass(cls):
@@ -37,7 +38,8 @@ class ViewTestCase(unittest.TestCase):
             raise unittest.SkipTest("Playwright's Chromium is not installed")
 
     def setUp(self):
-        self.srv = AtlasServer(extra_env=cloud_env(), mind=self.MIND, seed_date=self.SEED_DATE)
+        self.srv = AtlasServer(extra_env=cloud_env(), mind=self.MIND, seed_date=self.SEED_DATE,
+                               seed_ai=self.SEED_AI)
         self.srv.start()
         self.token = _token(self.srv, "claude@api.local", ADMIN_EMAIL)
 

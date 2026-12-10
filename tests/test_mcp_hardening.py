@@ -470,7 +470,8 @@ class TestRightsAndAttribution(_Writes):
         self.assertFalse(self.call("judge_contradiction", **args)[0])
 
     def test_every_token_write_is_attributed(self):
-        self.assertFalse(self.call("edit_doc", path="notes/a.md", old_string="49", new_string="45")[0])
+        self.assertFalse(self.call("edit_doc", path="notes/a.md", old_string="49 euros.",
+                                   new_string="49 euros.\nSans engagement.")[0])
         self.assertIn("X-Atlas-Author: ai/unknown", self.trailers())
         self.assertIn("X-Atlas-Token: claude", self.trailers())
         auth = {"Authorization": "Bearer " + self.token}

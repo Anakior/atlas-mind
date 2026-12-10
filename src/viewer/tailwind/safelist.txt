@@ -211,6 +211,7 @@ application/octet-stream
 application/x-atlas-folder
 application/x-atlas-path
 application/zip
+apply
 appris.
 appropriateDestPlaceholder
 archive
@@ -707,6 +708,7 @@ denied:
 dense
 deploy
 depuis
+depuis,
 dernier
 des
 destedit
@@ -1107,6 +1109,7 @@ h-4
 h1
 h2
 h3
+hand.
 has
 has-update
 haute
@@ -1236,6 +1239,7 @@ ibx-next
 ibx-next-h
 ibx-next-rows
 ibx-pill
+ibx-proposal
 ibx-qa
 ibx-qrow
 ibx-qt
@@ -1287,6 +1291,9 @@ inbox
 inbox-badge
 inbox/
 inboxActionFailed
+inboxApply
+inboxApplyConflict
+inboxApplyTitle
 inboxChooseFolder
 inboxConfHigh
 inboxConfLow
@@ -1304,6 +1311,7 @@ inboxNext
 inboxNoMatch
 inboxPickFolderFirst
 inboxPickOrType
+inboxProposal
 inboxQueue
 inboxReadAll
 inboxReadLess
@@ -1550,6 +1558,7 @@ made.token
 mail
 mail,
 main
+main.
 maintenant
 maintenant,
 maintenant.
@@ -2075,6 +2084,8 @@ prompt-message
 prompt-ok
 prompt-title
 propos
+propose
+proposes
 propre
 prose
 prose-invert
@@ -2590,6 +2601,7 @@ sign-in
 signal.
 signed
 since
+since,
 single
 sinon,
 site
@@ -3096,6 +3108,7 @@ writes.
 written
 wrong.
 wrote
+wrote,
 yesterday
 yet
 yet.

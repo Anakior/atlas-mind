@@ -236,7 +236,8 @@ class TestDocRevert(unittest.TestCase):
 
     def test_revert_restores_a_past_revision(self):
         _commit(self.srv, _DOC, "# Alpha\n\nORIGINAL_REVERT_MARK\n", "rv: base")
-        _commit(self.srv, _DOC, "# Alpha\n\nCHANGED_REVERT_MARK\n", "rv: change")
+        # An AI's change, which an agent may take back (a person's waits in their inbox: test_voices).
+        _commit(self.srv, _DOC, "# Alpha\n\nCHANGED_REVERT_MARK\n", "rv: change\n\nX-Atlas-Author: ai/claude")
         revs = _call(self.srv, self.token, "doc_history", {"path": _DOC})[1]["revisions"]
         base_sha = next(r["sha"] for r in revs if r["subject"] == "rv: base")
         err, text = _call(self.srv, self.token, "doc_revert", {"path": _DOC, "rev": base_sha})

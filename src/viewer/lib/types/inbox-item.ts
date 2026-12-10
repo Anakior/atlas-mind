@@ -16,4 +16,6 @@ interface InboxItem {
   captured_at: number;
   // An agent's write Atlas held for review, and what it reads like ("instructions, payment").
   suspected_injection?: string;
+  // The doc whose person-written lines an agent proposes to change: Apply makes the change.
+  proposes?: string;
 }

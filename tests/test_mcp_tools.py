@@ -160,10 +160,11 @@ class TestMcpGraphAndTags(unittest.TestCase):
 
 
 class TestMcpDeleteDoc(unittest.TestCase):
-    """delete_doc mutates the mind → a FRESH server per test."""
+    """delete_doc mutates the mind → a FRESH server per test. An AI wrote it: a doc holding a
+    person's words is only proposed for deletion (test_voices)."""
 
     def setUp(self):
-        self.srv = AtlasServer(extra_env=cloud_env())
+        self.srv = AtlasServer(extra_env=cloud_env(), seed_ai="claude")
         self.srv.start()
         self.token = _seed_api_token(self.srv)
 

@@ -449,8 +449,8 @@ def _api_inbox_list(limit: int = 50, ctx=None) -> list:
 
     The inbox is sealed from the corpus (iter_doc_files skips it), so this rglobs inbox/
     DIRECTLY instead of going through _iter_doc_files. ACL-scrubbed per ctx; the inbox is
-    private, so the route gates on primary/superuser before calling. Trashed items and
-    snoozed items not yet due are hidden. A malformed item is skipped, never crashes the
+    private, so the route gates on primary/superuser before calling. Trashed and applied items,
+    and snoozed items not yet due, are hidden. A malformed item is skipped, never crashes the
     list. Dates come from the last git commit (mtime fallback), like _api_stale."""
     root = _s.CONFIG.content_root / "inbox"
     if not root.is_dir():
@@ -468,7 +468,7 @@ def _api_inbox_list(limit: int = 50, ctx=None) -> list:
         except OSError:
             continue
         meta = build._inbox_meta(text)
-        if meta.get("inbox_status") == "trashed":
+        if meta.get("inbox_status") in ("trashed", "applied"):
             continue
         snooze = str(meta.get("snooze_until") or "")[:10]
         if snooze and snooze > today:
@@ -480,7 +480,7 @@ def _api_inbox_list(limit: int = 50, ctx=None) -> list:
             except OSError:
                 ts = 0
         _tags, body = build._parse_frontmatter(text)
-        blines = body.strip().splitlines()
+        blines = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip().splitlines()  # a proposal's seal
         title, rest = path.stem, blines
         for i, ln in enumerate(blines):
             if ln.startswith("# "):
@@ -502,6 +502,8 @@ def _api_inbox_list(limit: int = 50, ctx=None) -> list:
             "captured_at": int(ts),
             # An agent's write held for review: what it reads like, for the card's warning.
             **({"suspected_injection": meta["suspected_injection"]} if meta.get("suspected_injection") else {}),
+            # An agent's change to a person's words: the card's Apply makes it.
+            **({"proposes": meta["proposes"]} if meta.get("proposes") else {}),
         })
     items.sort(key=lambda h: (-h["confidence"], -h["captured_at"]))
     return items[:limit]
@@ -518,7 +520,7 @@ _ACTIVITY_VERB_TYPE = {
     # Inbox lifecycle (all frontmatter flips, so git would otherwise type them M=edit): a drop is
     # "received" (staged, not yet in the mind); a trash is a soft-delete; un-trash restores it; a
     # snooze postpones it. Kept items keep the rename signal (R -> move).
-    "received": "receive", "trashed": "delete", "restored": "revert", "snoozed": "snooze",
+    "received": "receive", "trashed": "delete", "restored": "revert", "snoozed": "snooze", "applied": "edit",
     # Mental-node subscriptions (remotes/) get their own verbs so the feed reads
     # "added/removed the node X" instead of a generic create/delete of mirror files.
     "node_added": "node_add", "node_removed": "node_remove",

@@ -62,14 +62,15 @@ class TestAttributionFile(unittest.TestCase):
                                 r"the AI part never reviewed by a person$")
 
     def test_a_trailer_wins_over_the_file(self):
-        err, _ = self.call("edit_doc", path="notes/audit.md", old_string="quatre", new_string="trois",
-                           ai="claude")
+        err, _ = self.call("edit_doc", path="notes/audit.md", old_string="quatre secondes.",
+                           new_string="quatre secondes.\nTrois sur mobile, en secondes toujours.", ai="claude")
         self.assertFalse(err)
         marked = self.srv.git("rev-parse", "HEAD", check=True).stdout.strip()
         self.write_file(json.dumps({"version": 1, "ai_commits": {marked: "codex"}}))
         event, voice = self.ai_of(marked, "notes/audit.md")
         self.assertEqual(event, "claude")
-        self.assertTrue(voice.startswith("written by AI claude "), voice)
+        self.assertIn("AI claude", voice)
+        self.assertNotIn("codex", voice)
 
     def test_a_broken_file_changes_nothing(self):
         for text in ("{not json", json.dumps({"ai_commits": [self.sha]}),

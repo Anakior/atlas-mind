@@ -74,7 +74,8 @@ class TestWeather(unittest.TestCase):
         self.assertEqual([c["path"] for c in specs["children"]], ["specs/api"])
 
     def test_activity_and_what_was_settled(self):
-        self.call("edit_doc", path="specs/relances.md", old_string="J+7", new_string="J+10", ai="claude")
+        self.call("edit_doc", path="specs/relances.md", old_string="J+7.", new_string="J+7.\nPuis une à J+14.",
+                  ai="claude")
         self.call("confirm_doc", path="specs/tarifs.md", verdict="outdated", note="le Pro est à 35 €")
         data = self.call("mind_weather")
         specs = self.regions(data)["specs"]

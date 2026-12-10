@@ -132,10 +132,11 @@ class TestAgenticReads(unittest.TestCase):
 
 
 class TestAgenticWrites(unittest.TestCase):
-    """Mutations → a FRESH server per test."""
+    """Mutations → a FRESH server per test, over a mind an AI wrote: a person's words are only
+    proposed changes (test_voices)."""
 
     def setUp(self):
-        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND)
+        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND, seed_ai="claude")
         self.srv.start()
         self.token = _seed_api_token(self.srv)
 
@@ -223,7 +224,7 @@ class TestAgenticWrites(unittest.TestCase):
         hits = {h["path"]: h for h in data["hits"]}
         beta, alpha, vieux = hits["projets/beta.md"], hits["projets/alpha.md"], hits["notes/vieux.md"]
         self.assertIn("AI claude", beta["voice"])  # its heading, in the hit's section
-        self.assertNotIn("AI", alpha["voice"])
+        self.assertNotIn("AI", vieux["voice"])  # a person's note
         self.assertEqual(alpha["contested_with"], ["projets/beta.md"])
         self.assertEqual(beta["contested_with"], ["projets/alpha.md"])
         self.assertEqual((vieux["last_modified"], vieux["stale"]), ("2020-01-01", True))

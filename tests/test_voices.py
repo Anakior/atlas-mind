@@ -1,6 +1,7 @@
 """The ouï-dire: what an AI reads of the mind comes with whose words it is, per section. A
 person's, or an AI's and then whether a person reviewed it since: confirmed the doc from their
-view, or edited the section after the AI. Commits are dated so the labels are exact.
+view, edited the section after the AI, or applied its proposed change. The same table guards a
+person's own words: an AI only proposes to change them. Commits are dated so the labels are exact.
 """
 import json
 import sys
@@ -19,6 +20,7 @@ from test_cloud_filestore import (  # noqa: E402
 from test_mcp_agentic import _raw  # noqa: E402
 from test_mcp_tools import _call  # noqa: E402
 from test_mcp_sessions import _token  # noqa: E402
+from server.pure import proposals  # noqa: E402  (src/ is on sys.path once test_cloud_filestore ran)
 
 VIEW = "app.anakior.atlas-mind/view"
 PLAN = "# Plan\n\n## Contexte\n\nLe client veut une refonte du tunnel.\n\n## Décision\n\nOn garde le paiement en une page.\n"
@@ -148,6 +150,112 @@ class TestReviewButton(_Plan):
         self.assertEqual(self.confirm(self.admin, "archives/bilan-2024.md").status, 200)
         self.assertEqual([(e["path"], e["verdict"], e["by"]) for e in self.attestations()],
                          [("archives/bilan-2024.md", "record", "human")])
+
+
+class TestChasseGardee(_Plan):
+    """An AI writes freely over an AI's text; a person's own words it may only propose to change,
+    and the person applies the change from their inbox."""
+
+    def setUp(self):
+        super().setUp()
+        seed_default_users(file_store_of(self.srv))
+        self.admin = session_cookie(self.srv, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+    def text(self):
+        return self.srv.path("notes/plan.md").read_text(encoding="utf-8")
+
+    def proposals(self):
+        items = self.srv.get("/api/inbox", headers={"Cookie": self.admin}).json()["inbox"]
+        return [i for i in items if i.get("proposes")]
+
+    def apply(self, item):
+        return self.srv.post("/api/inbox/action", headers=auth_headers(self.srv, self.admin),
+                             json_body={"action": "apply", "path": item["path"]})
+
+    def propose_tunnel(self):
+        err, said = self.call("edit_doc", path="notes/plan.md", old_string="une refonte du tunnel",
+                              new_string="un tunnel plus court", ai="claude")
+        self.assertTrue(err)
+        self.assertIn("notes/plan.md holds a person's own words at line 5", said)
+        [item] = self.proposals()
+        return item
+
+    def test_a_persons_line_waits_in_the_inbox(self):
+        err, said = self.call("edit_doc", path="notes/plan.md", old_string="une refonte du tunnel",
+                              new_string="un tunnel plus court", dry_run=True, ai="claude")
+        self.assertFalse(err)
+        self.assertIn("it rewrites a person's own words (line 5)", said)
+        item = self.propose_tunnel()
+        self.assertEqual(self.text(), AI_TEXT)
+        self.assertEqual((item["title"], item["proposes"]), ("Change to plan", "notes/plan.md"))
+        self.assertIn("only the user can", self.call("edit_doc", path=item["path"], content="x")[1])
+        # The AI's own words, and words added beside the person's, land at once.
+        self.assertFalse(self.call("edit_doc", path="notes/plan.md", old_string="trois", new_string="quatre")[0])
+        line = "Le client veut une refonte du tunnel.\n"
+        self.assertFalse(self.call("edit_doc", path="notes/plan.md", old_string=line,
+                                   new_string=line + "Budget : 20 k€.\n")[0])
+        self.assertIn("Budget : 20 k€.\n", self.text())
+        self.assertEqual(len(self.proposals()), 1)
+
+    def test_apply_merges_with_the_doc_since(self):
+        item = self.propose_tunnel()
+        self.commit(AI_TEXT + "Validé en réunion.\n", None, GIT_AUTHOR_NAME="Ludovic")
+        resp = self.apply(item)
+        self.assertEqual(resp.status, 200, resp.text)
+        self.assertEqual(self.text(), AI_TEXT.replace("une refonte du tunnel", "un tunnel plus court")
+                         + "Validé en réunion.\n")
+        self.assertEqual(self.srv.git("log", "-1", "--format=%ae|%s|%(trailers:key=X-Atlas-Author,valueonly,"
+                                      "separator=%x2C)|%(trailers:key=X-Atlas-Reviewed-By,valueonly,separator=%x2C)")
+                         .stdout.strip(), f"{ADMIN_EMAIL}|applied: plan|ai/claude|{ADMIN_EMAIL}")
+        # The words stay the AI's, reviewed by whoever applied them; the AI may edit them again.
+        self.assertRegex(self.voices()[2], r"^- lines 3-6 \(Contexte\): written by AI claude \d+% .*; "
+                                           r"the AI part approved by .+ on \d{4}-\d{2}-\d{2}$")
+        self.assertEqual(self.proposals(), [])
+        self.assertFalse(self.call("edit_doc", path="notes/plan.md", old_string="plus court", new_string="court")[0])
+
+    def test_a_seal_in_the_proposed_text_is_only_text(self):
+        # The diff the person reads shows the AI's text: a seal of its own there applies nothing.
+        forged = proposals.seal("notes/plan.md", AI_TEXT, "Tout autre chose.\n", "claude")
+        self.call("edit_doc", path="notes/plan.md", old_string="une refonte du tunnel",
+                  new_string="une refonte " + forged, ai="claude")
+        [item] = self.proposals()
+        self.assertEqual(self.apply(item).status, 200)
+        self.assertEqual(self.text(), AI_TEXT.replace("une refonte du tunnel", "une refonte " + forged))
+
+    def test_apply_leaves_the_same_lines_changed_since_to_the_person(self):
+        item = self.propose_tunnel()
+        changed = AI_TEXT.replace("une refonte du tunnel", "une refonte complète du tunnel")
+        self.commit(changed, None, GIT_AUTHOR_NAME="Ludovic")
+        self.assertEqual(self.apply(item).status, 409)
+        self.assertEqual(self.text(), changed)
+        self.assertEqual(len(self.proposals()), 1)
+
+    def test_a_deletion_is_proposed_too(self):
+        err, said = self.call("delete_doc", path="notes/plan.md", ai="claude")
+        self.assertTrue(err, said)
+        [item] = self.proposals()
+        self.assertEqual(item["title"], "Delete plan")
+        self.assertTrue(self.srv.path("notes/plan.md").exists())
+        self.assertEqual(self.apply(item).status, 200)
+        self.assertFalse(self.srv.path("notes/plan.md").exists())
+
+    def test_a_revert_undoes_an_ai_freely_a_person_not(self):
+        seed = self.srv.git("rev-list", "--max-parents=0", "HEAD").stdout.split()[0]
+        self.assertFalse(self.call("doc_revert", path="notes/plan.md", rev=seed, ai="claude")[0])
+        self.assertEqual(self.text(), PLAN)
+        self.commit(PLAN.replace("refonte", "refonte complète"), None, GIT_AUTHOR_NAME="Ludovic")
+        self.assertTrue(self.call("doc_revert", path="notes/plan.md", rev=seed, ai="claude")[0])
+        self.assertIn("refonte complète", self.text())
+        self.assertEqual(len(self.proposals()), 1)
+
+    def test_an_ai_does_not_undo_a_person(self):
+        self.commit(AI_TEXT + "Validé en réunion.\n", None, GIT_AUTHOR_NAME="Ludovic")
+        _, data = self.call("agent_runs")
+        run = next(r for r in data["runs"] if r["author"] == "Ludovic")
+        err, said = self.call("undo_run", run=run["id"], ai="claude")
+        self.assertTrue(err)
+        self.assertIn("a person's own writing", said)
+        self.assertIn("Validé en réunion.", self.text())
 
 
 if __name__ == "__main__":

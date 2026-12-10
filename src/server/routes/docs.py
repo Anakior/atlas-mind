@@ -466,6 +466,9 @@ def inbox_action(handler):
             return
         ok, res = _s._set_inbox_status(src_rel, {"inbox_status": "snoozed", "snooze_until": until},
                                        ctx, f"snoozed: {src_rel}")
+    elif action == "apply":  # an agent's change to a person's words: theirs to make
+        handler._send_json(*mcp_call.apply_proposal(src_rel, ctx))
+        return
     else:
         handler._send_json(400, {"error": "unknown action"})
         return

@@ -150,10 +150,11 @@ class TestMcpBearerAcl(unittest.TestCase):
 class TestMcpWriteLadder(unittest.TestCase):
     """The write ladder over MCP (model B): a commons doc is view-only for a
     non-owner; a creator owns (and may read) its own new private doc; the
-    owner-bound token may edit its private doc. Fresh server per test (writes)."""
+    owner-bound token may edit its private doc. Fresh server per test (writes), over a
+    mind an AI wrote: a person's words are only proposed changes (test_voices)."""
 
     def setUp(self):
-        self.srv = AtlasServer(mind=dict(MIND), extra_env=CLOUD_ENV)
+        self.srv = AtlasServer(mind=dict(MIND), extra_env=CLOUD_ENV, seed_ai="claude")
         self.srv.start()
         fs = store.FileStore(self.srv.root / ".atlas")
         fs.upsert_user(OWNER_EMAIL, {"role": "viewer"})

@@ -20,6 +20,14 @@ highlights, not every commit — and versioning tracks the PyPI package.
   the stale audit. It is tinted while part of the note was written by an AI nobody reviewed
   (hovering it says how much), and shows a check once confirmed, until the note changes. A
   record stays a record. Needs the right to edit the note; not on an inbox item or a mirror.
+- **An AI only proposes to change a person's words.** When an agent's `edit_doc`, `doc_revert`
+  or `delete_doc` would rewrite or drop lines a person wrote (spacing aside), nothing is written:
+  the change waits in the user's inbox, and the agent is told so. Its card has an **Apply**
+  button that makes the change, merged with whatever the doc became since; if the same lines
+  changed meanwhile, it says so and changes nothing. Applied words stay the AI's, marked as
+  approved by whoever applied them (an `X-Atlas-Reviewed-By` trailer), and the AIs read them as
+  reviewed. An AI's own text stays free to change, as do lines added beside a person's, and an
+  AI can no longer undo a person's own run. Commits made straight in git are not covered.
 - A mind can list, in a git-tracked `.attribution.json` at its root, the commits an AI made
   straight in git without the `X-Atlas-Author` trailer (an agent on a clone without the hook).
   They then read as an AI's everywhere Atlas tells AI text apart. The file only ever adds that

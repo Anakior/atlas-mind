@@ -63,6 +63,8 @@
 .ibx-signal .doc { color: rgb(var(--ink-100)); font-weight: 600; }
 .ibx-signal.ibx-held { border-color: rgba(240, 160, 90, .45); background: rgba(240, 160, 90, .08); }
 .ibx-signal.ibx-held .sic { color: #f0a05a; }
+.ibx-signal.ibx-proposal { border-color: rgb(var(--ai) / .4); background: rgb(var(--ai) / .08); }
+.ibx-signal.ibx-proposal .sic { color: rgb(var(--ai)); }
 
 /* destination, then tags: a label column and a value column, so the tags wrap under each other */
 .ibx-dest { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; margin: 12px 0 14px; }

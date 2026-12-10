@@ -324,7 +324,7 @@ export class Inbox {
   private focusView(it: InboxItemEdited): VNode {
     const tr = this.tier(it.confidence);
     const sd = this.suggestDest(it);
-    const nb = it.neighbors && it.neighbors[0];
+    const nb = !it.proposes && it.neighbors && it.neighbors[0]; // a proposal's neighbour is the doc it changes
     const open = this.readingHere();
 
     return h(
@@ -342,16 +342,25 @@ export class Inbox {
             h('span', { class: 'sic' }, this.svg(Inbox.IWARN)),
             h('div', null, h('b', null, t('inboxHeld')), ' ', this.heldWhat(it.suspected_injection)))
         : null,
+      // An agent's change to a person's words: it lands in that doc, not as a doc of its own.
+      it.proposes
+        ? h('div', { class: 'ibx-signal ibx-proposal' },
+            h('span', { class: 'sic' }, this.svg(Inbox.IPENCIL)),
+            h('div', null, h('b', null, t('inboxProposal')), ' ', h('span', { class: 'doc' }, it.proposes)))
+        : null,
       this.docView(it, open),
       nb
         ? h('div', { class: 'ibx-signal' },
             h('span', { class: 'sic' }, this.svg(Inbox.ILINK)),
             h('div', null, h('b', null, t('inboxSameSubject')), ' ', h('span', { class: 'doc' }, nb)))
         : null,
-      h('div', { class: 'ibx-dest' }, this.destView(it), h('span', { class: 'ibx-lbl' }, t('inboxTags')), h('span', { class: 'ibx-tags' }, this.tagsView(it))),
+      it.proposes ? null : h('div', { class: 'ibx-dest' }, this.destView(it), h('span', { class: 'ibx-lbl' }, t('inboxTags')), h('span', { class: 'ibx-tags' }, this.tagsView(it))),
       h('div', { class: 'ibx-actions' },
-        h('button', { type: 'button', class: 'ibx-btn keep' + (sd ? '' : ' disabled'), disabled: !sd, title: sd ? null : t('inboxPickFolderFirst'), onClick: () => this.act('keep') },
-          this.svg(Inbox.ICHECK), t('inboxKeep') + ' ', h('span', { class: 'k' }, 'K')),
+        it.proposes
+          ? h('button', { type: 'button', class: 'ibx-btn keep', title: t('inboxApplyTitle'), onClick: () => this.act('keep') },
+              this.svg(Inbox.ICHECK), t('inboxApply') + ' ', h('span', { class: 'k' }, 'K'))
+          : h('button', { type: 'button', class: 'ibx-btn keep' + (sd ? '' : ' disabled'), disabled: !sd, title: sd ? null : t('inboxPickFolderFirst'), onClick: () => this.act('keep') },
+              this.svg(Inbox.ICHECK), t('inboxKeep') + ' ', h('span', { class: 'k' }, 'K')),
         h('button', { type: 'button', class: 'ibx-btn trash', onClick: () => this.act('trash') },
           this.svg(Inbox.ITRASH), t('inboxTrash') + ' ', h('span', { class: 'k' }, 'X')),
         h('button', { type: 'button', class: 'ibx-btn snooze', onClick: () => this.act('snooze') },
@@ -636,7 +645,7 @@ export class Inbox {
 
       return;
     }
-    if (kind === 'keep' && !this.suggestDest(it)) return; // no destination -> Keep is inert
+    if (kind === 'keep' && !it.proposes && !this.suggestDest(it)) return; // no destination -> Keep is inert
 
     // Once `it` leaves, the focus moves to the row that followed it (or the previous one if it was
     // last). Captured now, from the visible queue, so it's whatever the user sees come next.
@@ -644,9 +653,10 @@ export class Inbox {
     const nextPath = next ? next.path : null;
     const homeIdx = this.inbox!.findIndex((x) => x.path === it.path); // slot to restore to on failure
 
-    const body: ActionBody = { action: kind, path: it.path };
+    // On a proposal, Keep is Apply: the change lands in its doc.
+    const body: ActionBody = { action: kind === 'keep' && it.proposes ? 'apply' : kind, path: it.path };
 
-    if (kind === 'keep') {
+    if (body.action === 'keep') {
       body.dest = this.suggestDest(it);
 
       const fset = new Set(this.folderTags(it)); // folder auto-tags at build; don't write them twice
@@ -675,7 +685,7 @@ export class Inbox {
     fetch('/api/inbox/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then((r) => {
         if (r.ok) delete this.overrides[it.path];
-        else this.restoreItem(it, homeIdx, kind as 'keep' | 'trash' | 'snooze');
+        else this.restoreItem(it, homeIdx, kind as 'keep' | 'trash' | 'snooze', r.status === 409 ? t('inboxApplyConflict') : undefined);
       })
       .catch(() => this.restoreItem(it, homeIdx, kind as 'keep' | 'trash' | 'snooze'));
   }
@@ -684,8 +694,8 @@ export class Inbox {
   // old slot only if it was already dropped (a slow failure), otherwise just cancels the pending
   // swipe-out removal (a fast failure, before the drop) — never duplicating the row. And says so: the
   // card coming back alone reads as nothing having happened.
-  private restoreItem(it: InboxItemEdited, homeIdx: number, kind: 'keep' | 'trash' | 'snooze'): void {
-    toast(t('inboxActionFailed'));
+  private restoreItem(it: InboxItemEdited, homeIdx: number, kind: 'keep' | 'trash' | 'snooze', why?: string): void {
+    toast(why || t('inboxActionFailed'));
     if (this.inbox && !this.inbox.some((x) => x.path === it.path)) {
       const arr = this.inbox.slice();
 

@@ -18,9 +18,14 @@ from test_mcp_tools import _call  # noqa: E402
 
 class TestMontageView(ViewTestCase):
     MIND, VIEW, TOOL = MIND, "ui://atlas/montage", "agent_runs"
+    # An AI wrote the mind long ago, so its agent's session changes it freely (a person's words
+    # it only proposes to change: test_voices); a person's edit since has its own run.
+    SEED_AI, SEED_DATE = "claude", "2025-01-15T12:00:00"
 
     def setUp(self):
         super().setUp()
+        self.srv.path("accueil.md").write_text(MIND["accueil.md"] + "À jour.\n", encoding="utf-8")
+        self.srv.git("commit", "-qam", "edited: accueil", check=True)
         for tool, args in (("edit_doc", {"path": "projets/alpha.md", "old_string": "49", "new_string": "45"}),
                            ("create_doc", {"path": "notes/new.md", "content": "# New\n\nA draft."}),
                            ("move_doc", {"from": "projets/beta.md", "to": "projets/gamma.md"}),
@@ -34,7 +39,7 @@ class TestMontageView(ViewTestCase):
         report = self.host({})
         self.assertEqual(report["title"], "What was written")
         self.assertIn("Claude", report["scenes"])
-        self.assertEqual(len(report["scenes"]), 2)  # and the mind's first commit, a person's name
+        self.assertEqual(len(report["scenes"]), 2)  # and the person's edit, under their name
         self.assertIn("without an AI mark", report["lead"][0])  # said once, not on every run
         self.assertEqual(report["scene"], "Claude, " + report["scene"].split(", ", 1)[1])
         self.assertEqual(report["ticks"], 4)

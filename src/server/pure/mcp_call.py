@@ -25,7 +25,7 @@ from server.pure.queries import (
 )
 from server.pure import (
     attestations, attribution, contradictions, docs, file_links, file_text, grep_lines, injection, kinds,
-    provenance, quotes, resources, voices,
+    merge3, proposals, provenance, quotes, resources, voices,
 )
 from server.pure.acl import ViewerCtx
 from server.pure.hive import _mind_rel, _top_dir
@@ -693,9 +693,79 @@ def _suspect(rel: str, text: str, ctx) -> tuple:
     return found if found and not provenance.exempt(rel) else ()
 
 
+def _guarded(rel: str, before: str, after, ctx) -> list:
+    """The lines (1-based) of a person's own words an agent's write would rewrite or drop
+    (`after` None: delete the doc); [] when it may land, a person's write among them."""
+    if not _agent_write(ctx):
+        return []
+    return proposals.touched(voices.protected(rel, before), injection.strip_invisible(before), after)
+
+
+def _item_diff(old: str, new: str) -> str:
+    """The diff an inbox item shows of a change it stands for: its hunks, one line of context."""
+    return "\n".join(list(difflib.unified_diff(old.splitlines(), new.splitlines(), n=1, lineterm=""))[2:])
+
+
+def _where(lines: list) -> str:
+    return f"line {lines[0]}" if len(lines) == 1 else "lines " + ", ".join(map(str, lines[:10])) + "…" * (len(lines) > 10)
+
+
+def _propose(rel: str, before: str, after, lines: list, ctx, ai):
+    """The inbox item standing in for an agent's change to a person's words (`after` None: the
+    doc's deletion), as the result that tells the agent. `before`: the text as the agent read it."""
+    stem, where = posixpath.splitext(posixpath.basename(rel))[0], _where(lines)
+    if after is None:
+        title, said = f"Delete {stem}", f"An AI proposes to delete [[{rel}]], which holds words a person wrote ({where})."
+    else:
+        title = f"Change to {stem}"
+        said = (f"An AI proposes this change to [[{rel}]], where it rewrites words a person wrote ({where}):"
+                f"\n\n```diff\n{_item_diff(before, after)}\n```")
+    return _tool_create_inbox_item(
+        {"title": title, "type": "proposal", "ai": ai, "suggest_dest": posixpath.dirname(_mind_rel(rel)),
+         "content": f"{said}\n\nApply it from your inbox, or trash it.\n\n{proposals.seal(rel, before, after, ai)}\n"},
+        ctx, held=(), proposes=(rel, where))
+
+
+def apply_proposal(item_rel: str, ctx):
+    """The Inbox's Apply: make the change an agent proposed to a person's words, merged with what
+    the doc became since, as the editor merges a save. One commit: the words stay the AI's,
+    approved by whoever applies them, and the item leaves the inbox. (HTTP status, answer)."""
+    item = _s._validate_doc_path(item_rel) if _top_dir(_mind_rel(item_rel)) == "inbox" else None
+    if item is None or not item.exists():
+        return 404, {"error": "Item not found."}
+    if ctx is not None and not _s.can_write(item_rel, ctx, "owner"):
+        return 403, {"error": "Insufficient permission."}
+    build = _s._import_build()
+    text = item.read_text(encoding="utf-8")
+    change = proposals.unseal(text)
+    if not change or change["path"] != build._inbox_meta(text).get("proposes"):
+        return 400, {"error": "This item proposes no change."}
+    rel, after = change["path"], change["after"]
+    target = _s._validate_doc_path(rel)
+    if target is None or not target.exists():
+        return 404, {"error": f"{rel} is gone."}
+    if ctx is not None and not _s.can_write(rel, ctx, "edit" if after is not None else "owner"):
+        return 403, {"error": f"Insufficient permission on {rel}."}
+    current = injection.strip_invisible(target.read_text(encoding="utf-8"))
+    if current != change["before"]:
+        merged = None if after is None else merge3.text(merge3.merge(change["before"], after, current))
+        if merged is None:  # a deletion, or both sides changed the same lines: the person decides by hand
+            return 409, {"error": f"{rel} changed since the proposal, where it proposes a change."}
+        after = merged
+    item.write_text(build._rewrite_inbox_fm(text, {"inbox_status": "applied"}), encoding="utf-8", newline="\n")
+    if after is None:  # no words of the AI's to keep: the person's own deletion
+        trashed = trash_doc(target, ctx)
+        _s.commit_change(ctx, f"applied: delete {target.stem}", item)
+        return 200, {"ok": True, "path": rel, "trashed": trashed}
+    target.write_text(after, encoding="utf-8", newline="\n")
+    _s.commit_change(ctx, f"applied: {target.stem}", target, item, ai=change["ai"] or "unknown", approved=True)
+    return 200, {"ok": True, "path": rel}
+
+
 def _held_item(rel: str) -> bool:
-    """Whether `rel` is an inbox item held as a suspected injection: only a person keeps,
-    changes or moves it, from the Inbox. An agent that could would launder its own write."""
+    """Whether `rel` is an inbox item waiting for a person: held as a suspected injection, or
+    an agent's proposed change to their words. Only a person keeps, changes or moves it, from
+    the Inbox. An agent that could would launder its own write."""
     rel = _mind_rel(rel)
     if _top_dir(rel) != "inbox":
         return False
@@ -703,13 +773,14 @@ def _held_item(rel: str) -> bool:
     if path.is_dir():
         return any(_held_item(p.relative_to(_s.CONFIG.content_root).as_posix()) for p in path.rglob("*.md"))
     try:
-        return bool(_s._import_build()._inbox_meta(path.read_text(encoding="utf-8")).get("suspected_injection"))
+        meta = _s._import_build()._inbox_meta(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return False
+    return bool(meta.get("suspected_injection") or meta.get("proposes"))
 
 
-_HELD = ("This inbox item is held as a suspected injection: only the user can keep, change or move "
-         "it, from the Inbox. Leave it to them.")
+_HELD = ("This inbox item waits for the user's review (a suspected injection, or an AI's change to a "
+         "person's words): only the user can keep, change or move it, from the Inbox. Leave it to them.")
 
 
 def _huissier(rel: str, text: str, before: str, ctx) -> str:
@@ -791,12 +862,13 @@ def _fm_list(values) -> str:
     return "[" + ", ".join(v for v in items if v) + "]"
 
 
-def _tool_create_inbox_item(args, ctx, held=None, instead_of=None):
+def _tool_create_inbox_item(args, ctx, held=None, instead_of=None, proposes=None):
     """Drop an item into your USER's inbox (the on-ramp to the mind).
 
     `held`: the passages that make it a suspected injection (scanned here when None): the item
     says so, and only a person may keep, change or move it. `instead_of`: the doc an agent
-    meant to write, the item standing in for it.
+    meant to write, the item standing in for it. `proposes`: (doc, its lines) when the item is
+    an agent's change to a person's words, which only that person applies.
 
     Multi-user: the item lands in inbox/<user>/<source>/ where <user> is the PERSON the token
     acts for (acts_as) and <source> is the token's own label. Both come from the token, never an
@@ -822,6 +894,10 @@ def _tool_create_inbox_item(args, ctx, held=None, instead_of=None):
     domain = email.rsplit("@", 1)[-1] if "@" in email else ""
     is_token_identity = domain == "api.local" or domain.endswith(".api.local")  # not a real person
     if ctx is not None and ctx.api and not ctx.superuser and (not email or is_token_identity):
+        if proposes:
+            return text_result(f"Not written: {proposes[0]} holds a person's own words at {proposes[1]}, and "
+                               "this token has no inbox to propose the change to the user. Tell the user.",
+                               is_error=True)
         if instead_of:
             return text_result(f"Not written: {instead_of} reads like {injection.describe(held)}, and this "
                                "token has no inbox to hold it for the user's review. Tell the user; do "
@@ -874,6 +950,8 @@ def _tool_create_inbox_item(args, ctx, held=None, instead_of=None):
     lines.append("inbox_status: pending")
     if held:
         lines.append("suspected_injection: " + ", ".join(sorted({c for f in held for c in f.categories})))
+    if proposes:
+        lines.append("proposes: " + _fm_value(proposes[0]))
     # No date in the filename: the capture instant already lives in `captured_at` + the git log,
     # and the date prefix only made the staging stem (and the activity feed) noisier. Collisions
     # fall back to a -N suffix.
@@ -902,6 +980,12 @@ def _tool_create_inbox_item(args, ctx, held=None, instead_of=None):
             print(f"[create_inbox_item owner] {e}", file=sys.stderr)
             return text_result("Could not secure your inbox lane; nothing was created.", is_error=True)
     result = _create_doc_impl(rel, "\n".join(lines), args.get("ai"), ctx, subject=f"received: {slug}")
+    if proposes and not result.get("isError"):
+        # An error, so the agent never takes the doc as written; writing around their words is free.
+        return text_result(f"Not written: {proposes[0]} holds a person's own words at {proposes[1]}, and an "
+                           f"AI may only propose changes to them. Your change waits in the user's inbox ({rel}), "
+                           "where they apply it in one click: tell the user. Text added beside theirs, their "
+                           "lines left as they are, is written at once.", is_error=True)
     if not held or result.get("isError"):
         return result
     what = injection.describe(held)
@@ -965,16 +1049,20 @@ def _tool_edit_doc(args, ctx):
     if new == current:
         return text_result(f"No change: {rel} already reads like that (version {_version(current)}).")
     held = _suspect(rel, _added_text(seen, new), ctx)
+    mine = [] if held else _guarded(rel, current, new, ctx)
     if args.get("dry_run"):
         return text_result(f"Dry run, nothing written. {rel} would change like this:\n" + _diff(current, new, rel)
                            + (f"\nIt would not be written: it reads like {injection.describe(held)}, so it "
-                              "would wait in the user's inbox for their review." if held else ""))
+                              "would wait in the user's inbox for their review." if held else "")
+                           + (f"\nIt would not be written: it rewrites a person's own words ({_where(mine)}), "
+                              "so it would wait in the user's inbox as a proposal." if mine else ""))
+    if mine:
+        return _propose(rel, seen, new, mine, ctx, args.get("ai"))
     if held:
-        diff = "\n".join(difflib.unified_diff(seen.splitlines(), new.splitlines(), n=1, lineterm=""))
         return _tool_create_inbox_item(
             {"title": f"Change to {target.stem}", "type": "alert", "ai": args.get("ai"),
              "suggest_dest": posixpath.dirname(_mind_rel(rel)),
-             "content": f"A change an agent wanted to make to [[{rel}]]:\n\n```diff\n{diff}\n```\n"},
+             "content": f"A change an agent wanted to make to [[{rel}]]:\n\n```diff\n{_item_diff(seen, new)}\n```\n"},
             ctx, held=held, instead_of=rel)
     target.write_text(new, encoding="utf-8", newline="\n")
     removed = len(current) - len(seen) + len(given) - len(strip(given))
@@ -1112,6 +1200,12 @@ def _tool_delete_doc(args, ctx):
         return _not_found(rel, ctx)
     if ctx is not None and not _s.can_write(rel, ctx, "owner"):
         return text_result("Insufficient permission (need owner to delete this document).", is_error=True)
+    if _agent_write(ctx) and _held_item(rel):
+        return text_result(_HELD, is_error=True)
+    if _s._validate_doc_path(rel):
+        before = target.read_text(encoding="utf-8")
+        if mine := _guarded(rel, before, None, ctx):
+            return _propose(rel, injection.strip_invisible(before), None, mine, ctx, args.get("ai"))
     trashed = trash_doc(target, ctx, ai=args.get("ai"))
     return text_result(f"Document moved to trash (reversible): {rel} -> {trashed}")
 
@@ -1491,6 +1585,9 @@ def _tool_doc_revert(args, ctx):
     show = _s.git("show", rev + ":" + _s._doc_path_at("content/" + rel, rev))
     if show.returncode != 0:
         return text_result(f"Revision not found: {rev}", is_error=True)
+    before = target.read_text(encoding="utf-8") if target.exists() else ""
+    if mine := _guarded(rel, before, show.stdout, ctx):
+        return _propose(rel, injection.strip_invisible(before), show.stdout, mine, ctx, args.get("ai"))
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(show.stdout, encoding="utf-8", newline="\n")
     short = _s.git("rev-parse", "--short", rev).stdout.strip() or rev[:8]
@@ -1812,6 +1909,10 @@ def undo_run(args, ctx) -> str:
     if not _may_undo(run, docs, ctx):
         raise PermissionError("Only the person this run was for, or someone allowed to make each "
                               "of these changes by hand, can undo it.")
+    # Undoing an AI's run brings back what it replaced; a person's would drop their own words.
+    if not run["ai"] and not person and _agent_write(ctx):
+        raise PermissionError(f"Run {run_id} is a person's own writing: an AI may not undo it. They can, "
+                              "from the Activity.")
     summary = ", ".join(f"{d['path']} ({d['change']})" for d in docs[:20])
     shas = [c["sha"] for c in commits]
     who = run["ai"] or run["author"]

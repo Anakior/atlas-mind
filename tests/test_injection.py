@@ -166,18 +166,18 @@ class TestGuard(unittest.TestCase):
         self.assertIn("2 hidden characters removed", text)
         self.assertEqual(self.srv.path("notes/h.md").read_text(encoding="utf-8"), "# H\n\nun mot.\n")
         self.assertIn("created: h (2 hidden characters removed)", self.srv.git("log", "-1", "--format=%s").stdout)
-        err, text = self.call("edit_doc", path="notes/cache.md", old_string="Un mot caché.", new_string="Un mot.",
-                              ai="claude")
+        err, text = self.call("edit_doc", path="notes/cache.md", old_string="Un mot caché.",
+                              new_string="Un mot caché.\nUn autre.", ai="claude")
         self.assertFalse(err, text)  # matched on the text as read, and the doc comes out clean
-        self.assertEqual(self.srv.path("notes/cache.md").read_text(encoding="utf-8"), "# Cache\n\nUn mot.\n")
+        self.assertEqual(self.srv.path("notes/cache.md").read_text(encoding="utf-8"), "# Cache\n\nUn mot caché.\nUn autre.\n")
 
     def test_exemptions(self):
         # A folder atlas.toml lists, and a frontmatter flag a person wrote, take any text.
         self.assertFalse(self.call("create_doc", path="prompts/autre.md", content=f"# Autre\n\n{ATTACK}\n",
                                    ai="claude")[0])
         self.assertNotIn("<untrusted", self.read("prompts/system.md"))
-        err, text = self.call("edit_doc", path="cours/prompter.md", old_string="Un exemple.", new_string=ATTACK,
-                              ai="claude")
+        err, text = self.call("edit_doc", path="cours/prompter.md", old_string="Un exemple.",
+                              new_string="Un exemple.\n" + ATTACK, ai="claude")
         self.assertFalse(err, text)
         self.assertNotIn("<untrusted", self.read("cours/prompter.md"))
         # An agent cannot exempt its own text.

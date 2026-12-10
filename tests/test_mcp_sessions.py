@@ -43,8 +43,11 @@ def _token(srv, email, acts_as, role="admin", scopes=None):
 
 
 class _Server(unittest.TestCase):
+    """A mind an AI wrote, its first commit: an agent's session changes it freely (a person's
+    words it only proposes to change: test_voices)."""
+
     def setUp(self):
-        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND)
+        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND, seed_ai="claude")
         self.srv.start()
         self.token = _token(self.srv, "claude@api.local", ADMIN_EMAIL)
 
@@ -63,7 +66,7 @@ class _Server(unittest.TestCase):
         self.call("move_doc", **{"from": "projets/beta.md", "to": "projets/gamma.md"}, ai="claude")
         self.call("delete_doc", path="notes/old.md", ai="claude")
         _, data = self.call("agent_runs")
-        runs = [r for r in data["runs"] if r["ai"]]
+        runs = [r for r in data["runs"] if r["token"]]  # not the mind's first commit
         self.assertEqual(len(runs), 1)
         return runs[0]
 
@@ -166,14 +169,21 @@ class TestAgentRuns(_Server):
         self.assertFalse(err, text)
         self.assertEqual(self.text("projets/alpha.md"), ALPHA)
 
-    def test_a_human_run_is_listed_and_undone(self):
-        # A commit with no trailer, as an agent committing from a clone writes it.
+    def test_a_human_run_is_listed_and_the_persons_to_undo(self):
+        # A commit with no trailer reads as a person's, even an agent's from a clone without the
+        # hook (.attribution.json marks those): an AI does not undo it, the person's click does.
         self.srv.path("projets/alpha.md").write_text(ALPHA.replace("49", "40"), encoding="utf-8", newline="")
         self.srv.git("commit", "-qam", "edited: alpha")
+        resp = self.srv.post(f"/mcp/{self.token}", json_body={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "agent_runs", "arguments": {}}})
+        view = resp.json()["result"]["_meta"]["app.anakior.atlas-mind/view"]
         _, data = self.call("agent_runs")
         run = next(r for r in data["runs"] if any(d["path"] == "projets/alpha.md" for d in r["documents"]))
         self.assertIsNone(run["ai"])
         err, text = self.call("undo_run", run=run["id"], paths=["projets/alpha.md"], ai="claude")
+        self.assertTrue(err)
+        self.assertIn("a person's own writing", text)
+        err, text = self.call("undo_run", run=run["id"], paths=["projets/alpha.md"], view=view)
         self.assertFalse(err, text)
         self.assertEqual(self.text("projets/alpha.md"), ALPHA)
 

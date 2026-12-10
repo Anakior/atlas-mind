@@ -616,16 +616,19 @@ def writing():
     return _CTX.git_sync.writing()
 
 
-def commit_change(ctx, subject, *paths, ai=None):
+def commit_change(ctx, subject, *paths, ai=None, approved=False):
     """Attributed commit of ONE content action then a background push: `paths` are the
     absolute files it touched (doc + side effects), `subject` the commit summary, `ctx`
     the actor, `ai` its self-reported AI family (MCP only → the ai/<family> trailer).
+    `approved`: the person `ctx` applies words AI `ai` proposed (X-Atlas-Reviewed-By).
     Falls back to the anonymous trigger_sync backstop when the actor is unknown or the
     attributed commit errors — the content is already on disk, so a git hiccup must
     never fail the caller's write."""
     from server.pure import acl
     schedule_warm()  # the content changed: rescan once it settles
     author, trailers = acl.attribution_for(ctx, ai=ai)
+    if approved:
+        trailers.append("X-Atlas-Reviewed-By: " + (author[1] if author else "person"))
     _announce(paths, trailers)
     if author is None and not trailers:      # anonymous / local / system → backstop
         _CTX.git_sync.trigger_sync()

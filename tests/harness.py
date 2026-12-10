@@ -188,6 +188,9 @@ class AtlasServer:
       boot_timeout: max delay (s) for /healthz to respond.
       seed_date   : date the mind's first commit (e.g. '2025-01-15T12:00:00'), so its docs
                     read as old; the commits the server makes keep today's date.
+      seed_ai     : the AI family that wrote the seed (its commit's X-Atlas-Author trailer),
+                    for a test of an agent's writes: a person's lines (the default seed's,
+                    "Atlas Tests") an agent may only propose to change.
       installed_layout: copy the engine as the `atlas_mind` PACKAGE and launch
                     `python -m atlas_mind.server` with only the package's PARENT
                     on PYTHONPATH — the pip-installed prod layout, where the flat
@@ -203,7 +206,7 @@ class AtlasServer:
                  cookies: bool = False, run_build: bool = True,
                  git_init: bool = True, boot_timeout: float = 15.0,
                  extra_files: dict | None = None, installed_layout: bool = False,
-                 seed_date: str | None = None):
+                 seed_date: str | None = None, seed_ai: str | None = None):
         self.mind = dict(DEFAULT_MIND) if mind is None else dict(mind)
         self.extra_env = dict(extra_env or {})
         self.extra_files = dict(extra_files or {})
@@ -213,6 +216,7 @@ class AtlasServer:
         self.boot_timeout = boot_timeout
         self.installed_layout = installed_layout
         self.seed_date = seed_date
+        self.seed_ai = seed_ai
 
         self.root: Path | None = None
         self.content_root: Path | None = None
@@ -363,7 +367,8 @@ class AtlasServer:
         self.git("config", "user.name", "Atlas Tests", check=True)
         self.git("add", "-A", check=True)
         dated = {"GIT_AUTHOR_DATE": self.seed_date, "GIT_COMMITTER_DATE": self.seed_date} if self.seed_date else None
-        self.git("commit", "-q", "-m", "test: initial mind", check=True, env=dated)
+        by_ai = ["--trailer", "X-Atlas-Author: ai/" + self.seed_ai] if self.seed_ai else []
+        self.git("commit", "-q", "-m", "test: initial mind", *by_ai, check=True, env=dated)
         # No remote: trigger_sync's pushes fail best-effort, which is the
         # characterized behavior.
 

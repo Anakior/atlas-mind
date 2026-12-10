@@ -12,7 +12,8 @@ if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
 
 from harness import AtlasServer  # noqa: E402
-from test_cloud_filestore import cloud_env, ADMIN_EMAIL  # noqa: E402
+from test_cloud_filestore import (  # noqa: E402
+    ADMIN_EMAIL, ADMIN_PASSWORD, auth_headers, cloud_env, file_store_of, seed_default_users, session_cookie)
 from test_mcp_agentic import _raw  # noqa: E402
 from test_mcp_tools import _call  # noqa: E402
 from test_mcp_sessions import _token  # noqa: E402
@@ -56,7 +57,8 @@ class TestConfirmations(unittest.TestCase):
 
     def test_an_edit_clears_the_confirmation(self):
         self.call("confirm_doc", path="specs/relances.md", verdict="holds", ai="claude")
-        err, _ = self.call("edit_doc", path="specs/relances.md", old_string="J+7", new_string="J+10", ai="claude")
+        err, _ = self.call("edit_doc", path="specs/relances.md", old_string="J+7.", new_string="J+7.\nPuis une à J+14.",
+                           ai="claude")
         self.assertFalse(err)
         data = self.call("confirm_doc", path="specs/relances.md", verdict="holds", ai="claude")[1]
         self.assertEqual(data["in_a_row"], 1)  # a new text starts a new run
@@ -67,7 +69,15 @@ class TestConfirmations(unittest.TestCase):
         stale, outdated = self.stale()
         self.assertNotIn("specs/tarifs.md", stale)
         self.assertEqual(outdated, ["specs/tarifs.md"])
+        # The AI's fix to the person's line waits in their inbox: outdated until they apply it.
         self.call("edit_doc", path="specs/tarifs.md", old_string="29 €", new_string="35 €", ai="claude")
+        self.assertEqual(self.stale()[1], ["specs/tarifs.md"])
+        seed_default_users(file_store_of(self.srv))
+        admin = session_cookie(self.srv, ADMIN_EMAIL, ADMIN_PASSWORD)
+        [item] = self.srv.get("/api/inbox", headers={"Cookie": admin}).json()["inbox"]
+        resp = self.srv.post("/api/inbox/action", headers=auth_headers(self.srv, admin),
+                             json_body={"action": "apply", "path": item["path"]})
+        self.assertEqual(resp.status, 200, resp.text)
         self.assertEqual(self.stale()[1], [])
 
     def test_who_confirmed(self):
