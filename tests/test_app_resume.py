@@ -16,7 +16,7 @@ from test_resume_session import MIND, PATH  # noqa: E402
 
 
 class TestResumeView(ViewTestCase):
-    MIND, VIEW, TOOL = MIND, "ui://atlas/resume", "resume_session"
+    MIND, VIEW, TOOL, SEED_AI = MIND, "ui://atlas/resume", "resume_session", "claude"
 
     def test_the_tool_names_its_view(self):
         capabilities = self.rpc("initialize", {"protocolVersion": "2025-06-18"})["capabilities"]

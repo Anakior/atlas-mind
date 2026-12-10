@@ -92,7 +92,8 @@ class TestRecords(unittest.TestCase):
         data = self.call("confirm_doc", path="reunions/point-relances.md", verdict="record", ai="claude")
         self.assertEqual(data["as_of"], "2025-01-15")
         self.assertEqual(self.stale(), ["specs/relances.md"])
-        self.call("edit_doc", path="reunions/point-relances.md", old_string="trois", new_string="3", ai="claude")
+        self.call("edit_doc", path="reunions/point-relances.md", old_string="trois relances.",
+                  new_string="trois relances.\nÀ J+1, J+3 et J+7.", ai="claude")
         hit = next(h for h in self.call("search_docs", q="relances")["hits"]
                    if h["path"] == "reunions/point-relances.md")
         self.assertIn("as_of", hit)  # an edit leaves it a record

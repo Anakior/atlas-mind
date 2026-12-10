@@ -90,7 +90,7 @@ PATH = "ai-sessions/refonte-auth.md"
 
 class TestResumeSession(unittest.TestCase):
     def setUp(self):
-        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND)
+        self.srv = AtlasServer(extra_env=cloud_env(), mind=MIND, seed_ai="claude")
         self.srv.start()
         self.token = _token(self.srv, "claude@api.local", ADMIN_EMAIL)
 
@@ -171,7 +171,7 @@ class TestResumeSession(unittest.TestCase):
         self.srv.stop()
         second = {"GIT_COMMITTER_DATE": "2026-10-01T12:00:00", "GIT_AUTHOR_DATE": "2026-10-01T12:00:00"}
         with mock.patch.dict(os.environ, second):
-            self.srv = AtlasServer(extra_env={**cloud_env(), **second}, mind=MIND)
+            self.srv = AtlasServer(extra_env={**cloud_env(), **second}, mind=MIND, seed_ai="claude")
             self.srv.start()
             self.token = _token(self.srv, "claude@api.local", ADMIN_EMAIL)
             self.edit("ai-sessions/refonte-auth-suite.md", "- Ship it.", "- Ship it now.")

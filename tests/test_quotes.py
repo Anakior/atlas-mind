@@ -109,7 +109,7 @@ class TestAgent(unittest.TestCase):
         self.assertIn("New quotes: 0 found, 0 altered, 1 nowhere in the mind", text)
         self.assertIn("line 3", text)
         err, text = _call(self.srv, self.token, "edit_doc", {
-            "path": "dossier.md", "ai": "claude", "old_string": "# Dossier", "new_string": "# Le dossier"})
+            "path": "dossier.md", "ai": "claude", "old_string": "# Dossier", "new_string": "# Dossier\n\nÀ relire."})
         self.assertFalse(err, text)
         self.assertNotIn("quotes:", text)  # no new quote: nothing to say
 
